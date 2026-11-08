@@ -3717,7 +3717,7 @@
         let pendingGjSide = null;
 
         function addGj(f) { 
-            if (currentData.time < 10 && currentData.time > 0 && !currentData.isRest && !currentData.isKyeShi) {
+            if (Number(currentData.time) <= 10 && !currentData.isRest && !currentData.isKyeShi) {
                 pendingGjSide = f; document.getElementById('gj-selection-ui').style.display = 'flex';
             } else { executeGj(f, 1); }
         }
@@ -3917,47 +3917,774 @@
             } 
         }
     
-        /* ================= ĐỒNG BỘ 2 CHIỀU VỚI SCHEMA & XỬ LÝ BỎ CUỘC ================= */
-        currentData.schemaCatId = "";
-        currentData.schemaMatchId = "";
-        currentData.winReason = "";
+        /* ================= ĐỒNG BỘ 2 CHIỀU VỚI SCHEMA, XỬ LÝ BỎ CUỘC & CAN THIỆP XỬ KIỆN ================= */
+        currentData.schemaCatId = currentData.schemaCatId || "";
+        currentData.schemaMatchId = currentData.schemaMatchId || "";
+        currentData.winReason = currentData.winReason || "";
 
+        // 1. Khởi tạo giao diện Can Thiệp / Xử Kiện (Chỉ hiện trên màn hình Thư ký, ẩn hoàn toàn trên Tivi)
+        (function injectProtestInterventionUI() {
+            const styleEl = document.createElement('style');
+            styleEl.innerHTML = `
+                #gj-selection-ui {
+                    z-index: 9300 !important;
+                }
+                #protest-intervention-ui {
+                    position: absolute; top: 68vh; left: 50%; transform: translate(-50%, -50%);
+                    display: none; flex-direction: column; align-items: center; gap: 0.65vh;
+                    z-index: 8600; width: 22.2vw; background: rgba(12, 12, 12, 0.96);
+                    border: 0.25vh solid var(--gold); border-radius: 1vh; padding: 0.8vh 0.7vw;
+                    box-shadow: 0 0.8vh 3vh rgba(0, 0, 0, 0.9); box-sizing: border-box;
+                }
+                body.match-finished #protest-intervention-ui {
+                    top: 76.5vh;
+                }
+                body:not(.thuky-mode) #protest-intervention-ui {
+                    display: none !important;
+                }
+                .protest-bar-title {
+                    font-size: 1.25vh; color: var(--gold); font-weight: 900;
+                    letter-spacing: 0.04vw; text-align: center; white-space: nowrap;
+                    display: flex; align-items: center; justify-content: center; gap: 0.35vw;
+                }
+                .protest-btn-row {
+                    display: flex; gap: 0.45vw; width: 100%;
+                }
+                .btn-protest-act {
+                    flex: 1; padding: 0.7vh 0.3vw; font-size: 1.35vh; font-weight: 900;
+                    border: 0.18vh solid #fff; border-radius: 0.6vh; cursor: pointer;
+                    color: #fff; text-transform: uppercase; font-family: 'RobotoNumbers', Verdana, sans-serif;
+                    transition: 0.15s; white-space: nowrap;
+                }
+                .btn-protest-act:hover { filter: brightness(1.18); transform: scale(1.03); }
+                .btn-protest-act.active-win-side {
+                    box-shadow: 0 0 1.2vh var(--gold); border-color: var(--gold);
+                }
+                /* Nút nền tím chứa 3 thẻ màu Đỏ - Xanh lá - Xanh dương */
+                #btn-protest-desk {
+                    background: #6a1b9a;
+                    padding: 0.38vh 0.95vw;
+                    min-width: 4.3vw;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.38vw;
+                    border: 0.18vh solid #e1bee7;
+                    border-radius: 0.45vh;
+                    box-shadow: 0 0 0.8vh rgba(106, 27, 154, 0.7);
+                }
+                #btn-protest-desk:hover {
+                    background: #7b1fa2;
+                    transform: scale(1.05);
+                }
+                .ivr-cards-group {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.34vw;
+                }
+                .ivr-card-icon {
+                    width: 0.68vw;
+                    min-width: 1vh;
+                    height: 2.05vh;
+                    border-radius: 0.22vh;
+                    border: 0.12vh solid #ffffff;
+                    box-shadow: 0 0.15vh 0.35vh rgba(0, 0, 0, 0.65);
+                    display: inline-block;
+                    flex-shrink: 0;
+                    box-sizing: border-box;
+                }
+                .ivr-card-red { background: #ff1744; }
+                .ivr-card-green { background: #00e676; }
+                .ivr-card-blue { background: #2979ff; }
+            `;
+            document.head.appendChild(styleEl);
+
+            const threeCardsHTML = `
+                <span class="ivr-cards-group">
+                    <span class="ivr-card-icon ivr-card-red" title="Thẻ Đỏ"></span>
+                    <span class="ivr-card-icon ivr-card-green" title="Thẻ Xanh lá"></span>
+                    <span class="ivr-card-icon ivr-card-blue" title="Thẻ Xanh dương"></span>
+                </span>
+            `;
+
+            const boardWrap = document.getElementById('board-wrap');
+            if (boardWrap && !document.getElementById('protest-intervention-ui')) {
+                const box = document.createElement('div');
+                box.id = 'protest-intervention-ui';
+                box.innerHTML = `
+                    <div class="protest-bar-title" id="protest-bar-label">CAN THIỆP KẾT QUẢ (SAU KHI KIỆN)</div>
+                    <div class="protest-btn-row">
+                        <button type="button" class="btn-protest-act" id="btn-protest-red" style="background: var(--red-side);" onclick="overrideRoundOrMatchWinner('red')">ĐỎ THẮNG</button>
+                        <button type="button" class="btn-protest-act" id="btn-protest-blue" style="background: var(--blue-side);" onclick="overrideRoundOrMatchWinner('blue')">XANH THẮNG</button>
+                    </div>
+                    <div class="protest-btn-row">
+                        <button type="button" class="btn-protest-act" style="background: #e65100; border-color: #ffb74d; font-size: 1.22vh;" onclick="reopenRoundAfterProtest()">⏪ MỞ LẠI HIỆP / ĐẤU TIẾP</button>
+                        <button type="button" class="btn-protest-act" style="background: #37474f; border-color: #90a4ae; font-size: 1.22vh;" onclick="openProtestMenuModal()">⚙️ TÙY CHỌN</button>
+                    </div>
+                `;
+                boardWrap.appendChild(box);
+            }
+
+            // Thêm nút nền tím chứa 3 thẻ màu (Đỏ - Xanh lá - Xanh dương) vào thanh công cụ trung tâm của Thư ký
+            const gearBtn = document.getElementById('btn-gear-settings');
+            if (gearBtn && gearBtn.parentElement && !document.getElementById('btn-protest-desk')) {
+                const protestDeskBtn = document.createElement('button');
+                protestDeskBtn.className = 'btn-desk';
+                protestDeskBtn.id = 'btn-protest-desk';
+                protestDeskBtn.title = 'Can thiệp kết quả hiệp / trận đấu khi HLV kiện (Thẻ Đỏ - Xanh lá - Xanh dương)';
+                protestDeskBtn.innerHTML = threeCardsHTML;
+                protestDeskBtn.onclick = openProtestMenuModal;
+                gearBtn.parentElement.appendChild(protestDeskBtn);
+            }
+        })();
+
+        // 2. Hàm chuẩn hóa số trận & tự động tìm ID liên kết Schema không bao giờ bị rớt
+        function normalizeMatchCode(val) {
+            const s = String(val || '').trim().toUpperCase();
+            const m = s.match(/^0*(\d+)(.*)$/);
+            return m ? (m[1] + m[2].trim()) : s;
+        }
+
+        function findBestMatchInList(matchNum, rName = "", bName = "") {
+            const targetCode = normalizeMatchCode(matchNum);
+            // Ưu tiên 1: Tìm trong các trận từ Schema có khớp số trận
+            let found = matchListData.find(m => m.fromSchema && m.schemaCatId && m.schemaMatchId && normalizeMatchCode(m.matchNum) === targetCode);
+            if (found) return found;
+
+            // Ưu tiên 2: Tìm trong các trận từ Schema có khớp tên 2 VĐV
+            const cleanR = String(rName || '').trim().toUpperCase();
+            const cleanB = String(bName || '').trim().toUpperCase();
+            if (cleanR && cleanB && cleanR !== 'HONG' && cleanB !== 'CHUNG') {
+                found = matchListData.find(m =>
+                    m.fromSchema && m.schemaCatId && m.schemaMatchId &&
+                    String(m.rName || '').trim().toUpperCase() === cleanR &&
+                    String(m.bName || '').trim().toUpperCase() === cleanB
+                );
+                if (found) return found;
+            }
+
+            // Ưu tiên 3: Tìm bất kỳ trận nào có cùng số trận
+            return matchListData.find(m => normalizeMatchCode(m.matchNum) === targetCode) || null;
+        }
+
+        function ensureSchemaLinkIds() {
+            if (currentData.schemaCatId && currentData.schemaMatchId) {
+                return { schemaCatId: currentData.schemaCatId, schemaMatchId: currentData.schemaMatchId };
+            }
+            const matched = findBestMatchInList(currentData.matchNum, currentData.rName, currentData.bName);
+            if (matched && (matched.schemaCatId || matched.schemaMatchId)) {
+                currentData.schemaCatId = matched.schemaCatId || "";
+                currentData.schemaMatchId = matched.schemaMatchId || "";
+            }
+            return {
+                schemaCatId: currentData.schemaCatId || "",
+                schemaMatchId: currentData.schemaMatchId || ""
+            };
+        }
+
+        // 3. Hàm tính lại tổng số hiệp thắng (RWON) trực tiếp từ kết quả 3 hiệp wR1, wR2, wR3
+        function recomputeTotalRoundWins(dataObj = currentData) {
+            const w1 = dataObj.wR1 || "";
+            const w2 = dataObj.wR2 || "";
+            const w3 = dataObj.wR3 || "";
+            const rW = (w1 === 'red' ? 1 : 0) + (w2 === 'red' ? 1 : 0) + (w3 === 'red' ? 1 : 0);
+            const bW = (w1 === 'blue' ? 1 : 0) + (w2 === 'blue' ? 1 : 0) + (w3 === 'blue' ? 1 : 0);
+            return { rW, bW };
+        }
+
+        // 4. Tự động cập nhật thanh công cụ Can Thiệp Kết Quả mỗi khi vẽ giao diện
+        const _baseRenderScoreboardUI = renderScoreboardUI;
+        renderScoreboardUI = function(data) {
+            _baseRenderScoreboardUI(data);
+            const protestBox = document.getElementById('protest-intervention-ui');
+            if (!protestBox) return;
+
+            if (!isTvWindow() && document.body.classList.contains('thuky-mode') && (data.winnerDeclared || data.matchFinished)) {
+                protestBox.style.display = 'flex';
+                const curR = Math.min(3, Math.max(1, Number(data.round) || 1));
+                const lbl = document.getElementById('protest-bar-label');
+                const btnR = document.getElementById('btn-protest-red');
+                const btnB = document.getElementById('btn-protest-blue');
+                const activeWinner = data.matchFinished ? data.matchWinnerSide : data.winSide;
+
+                if (lbl) {
+                    const winText = activeWinner === 'red' ? 'ĐỎ ĐANG THẮNG' : (activeWinner === 'blue' ? 'XANH ĐANG THẮNG' : 'CHƯA XÁC ĐỊNH');
+                    lbl.innerText = data.matchFinished
+                        ? `KẾT QUẢ CHUNG CUỘC (${winText})`
+                        : `CAN THIỆP HIỆP ${curR} (${winText})`;
+                }
+                if (btnR) btnR.classList.toggle('active-win-side', activeWinner === 'red');
+                if (btnB) btnB.classList.toggle('active-win-side', activeWinner === 'blue');
+            } else {
+                protestBox.style.display = 'none';
+            }
+        };
+
+        // 5. Tự động xét lại người thắng hiệp/trận khi Thư ký cộng/trừ Điểm hoặc Lỗi sau khi đã hết giờ
+        function evaluateRoundWinnerByCurrentScore(dataObj = currentData) {
+            let winSide = "";
+            let isPtg = false;
+            let punLoser = "";
+            const mGj = Number(dataObj.maxGj) || 0;
+            const mPts = Number(dataObj.maxPts) || 0;
+
+            if (mGj > 0) {
+                if ((dataObj.rG || 0) >= mGj) { winSide = 'blue'; punLoser = 'red'; }
+                else if ((dataObj.bG || 0) >= mGj) { winSide = 'red'; punLoser = 'blue'; }
+            }
+            if (!winSide && mPts > 0) {
+                if ((dataObj.rS || 0) >= mPts) winSide = 'red';
+                else if ((dataObj.bS || 0) >= mPts) winSide = 'blue';
+            }
+            if (!winSide && dataObj.gapEnabled) {
+                if ((dataObj.rS || 0) - (dataObj.bS || 0) >= 15) { winSide = 'red'; isPtg = true; }
+                else if ((dataObj.bS || 0) - (dataObj.rS || 0) >= 15) { winSide = 'blue'; isPtg = true; }
+            }
+            if (!winSide) {
+                if ((dataObj.rS || 0) > (dataObj.bS || 0)) winSide = 'red';
+                else if ((dataObj.bS || 0) > (dataObj.rS || 0)) winSide = 'blue';
+                else winSide = autoCheckTieBreak(dataObj) || "";
+            }
+            return { winSide, isPtg, punLoser };
+        }
+
+        function recalculateResultAfterProtestScoreChange() {
+            if (isTvWindow()) return;
+            if (!currentData.winnerDeclared && !currentData.matchFinished) return;
+
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const evalRes = evaluateRoundWinnerByCurrentScore(currentData);
+            const schemaIds = ensureSchemaLinkIds();
+            const updates = {
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId
+            };
+
+            updates[`rR${curRound}`] = currentData.rS || 0;
+            updates[`bR${curRound}`] = currentData.bS || 0;
+
+            if (evalRes.winSide) {
+                updates[`wR${curRound}`] = evalRes.winSide;
+                updates[`punR${curRound}`] = evalRes.punLoser || "";
+                Object.assign(currentData, updates);
+
+                const totals = recomputeTotalRoundWins(currentData);
+                updates.rW = totals.rW;
+                updates.bW = totals.bW;
+                updates.winnerDeclared = true;
+                updates.winSide = evalRes.winSide;
+                updates.isPtg = evalRes.isPtg;
+                updates.needTieBreaker = false;
+                updates.winReason = evalRes.punLoser ? 'PUN' : (evalRes.isPtg ? 'PTG' : 'PTF');
+
+                if (currentData.matchFinished) {
+                    if (totals.rW >= 2 || totals.bW >= 2 || curRound >= 3) {
+                        const finalWinner = totals.rW > totals.bW ? 'red' : (totals.bW > totals.rW ? 'blue' : evalRes.winSide);
+                        updates.matchFinished = true;
+                        updates.matchWinnerSide = finalWinner;
+                        updates.finishedAt = Date.now();
+                    } else {
+                        // Nếu sau khi xử kiện ở Hiệp 2 tỷ số hiệp trở thành 1-1 thì hủy trạng thái kết thúc trận để đánh Hiệp 3
+                        updates.matchFinished = false;
+                        updates.matchWinnerSide = "";
+                    }
+                }
+            } else {
+                // Hòa tuyệt đối sau khi điều chỉnh điểm -> Thu hồi điểm thắng hiệp tạm thời & bật bảng chọn Hòa Tuyệt Đối
+                updates[`wR${curRound}`] = "";
+                updates[`punR${curRound}`] = "";
+                Object.assign(currentData, updates);
+
+                const totals = recomputeTotalRoundWins(currentData);
+                updates.rW = totals.rW;
+                updates.bW = totals.bW;
+                updates.winnerDeclared = false;
+                updates.winSide = "";
+                updates.isPtg = false;
+                updates.matchFinished = false;
+                updates.matchWinnerSide = "";
+                updates.needTieBreaker = true;
+            }
+
+            Object.assign(currentData, updates);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('score_delta', updates);
+            matchRef.update(updates);
+        }
+
+        // Ghi đè applyScoreDeltaImmediate để tự động nhận diện việc sửa điểm/lỗi sau khi hết giờ
+        applyScoreDeltaImmediate = function(deltaUpdates) {
+            const schemaIds = ensureSchemaLinkIds();
+            if (schemaIds.schemaCatId || schemaIds.schemaMatchId) {
+                deltaUpdates.schemaCatId = schemaIds.schemaCatId;
+                deltaUpdates.schemaMatchId = schemaIds.schemaMatchId;
+            }
+            Object.assign(currentData, deltaUpdates);
+
+            const scoreOrGjChanged = ['rS', 'bS', 'rG', 'bG', 'r1', 'r2', 'r3', 'r4', 'r6', 'b1', 'b2', 'b3', 'b4', 'b6']
+                .some(k => Object.prototype.hasOwnProperty.call(deltaUpdates, k));
+
+            if (scoreOrGjChanged && (currentData.winnerDeclared || currentData.matchFinished)) {
+                recalculateResultAfterProtestScoreChange();
+                return;
+            }
+
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('score_delta', deltaUpdates);
+            matchRef.update(deltaUpdates);
+            checkVictoryConditions();
+        };
+
+        // 6. Các hàm Can Thiệp Trực Tiếp của Thư ký (Đổi người thắng Hiệp / Trận / Mở lại hiệp đấu)
+        function overrideRoundOrMatchWinner(newSide, targetRound = null) {
+            const curRound = targetRound || Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const mGj = Number(currentData.maxGj) || 0;
+            let punLoser = "";
+            if (mGj > 0) {
+                if (newSide === 'red' && (currentData.bG || 0) >= mGj) punLoser = 'blue';
+                else if (newSide === 'blue' && (currentData.rG || 0) >= mGj) punLoser = 'red';
+            }
+
+            stopLocalTimer();
+            const stamp = Date.now();
+            lastAppliedTimerUpdatedAt = stamp;
+            const schemaIds = ensureSchemaLinkIds();
+
+            const updates = {
+                run: false,
+                time: Number((currentData.time || 0).toFixed(2)),
+                timerUpdatedAt: stamp,
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId
+            };
+
+            if (!targetRound || targetRound === curRound) {
+                updates[`rR${curRound}`] = currentData.rS || 0;
+                updates[`bR${curRound}`] = currentData.bS || 0;
+            }
+            updates[`wR${curRound}`] = newSide;
+            updates[`punR${curRound}`] = punLoser;
+
+            Object.assign(currentData, updates);
+            const totals = recomputeTotalRoundWins(currentData);
+            updates.rW = totals.rW;
+            updates.bW = totals.bW;
+            updates.winnerDeclared = true;
+            updates.winSide = newSide;
+            updates.needTieBreaker = false;
+            updates.winReason = punLoser ? 'PUN' : (currentData.isPtg ? 'PTG' : 'PTF');
+
+            if (currentData.matchFinished) {
+                if (totals.rW >= 2 || totals.bW >= 2 || curRound >= 3) {
+                    const finalWinner = totals.rW > totals.bW ? 'red' : (totals.bW > totals.rW ? 'blue' : newSide);
+                    updates.matchFinished = true;
+                    updates.matchWinnerSide = finalWinner;
+                    updates.finishedAt = stamp;
+                    matchRef.update({ matchFinished: false });
+                } else {
+                    updates.matchFinished = false;
+                    updates.matchWinnerSide = "";
+                }
+            }
+
+            Object.assign(currentData, updates);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('timer_sync', updates);
+            matchRef.update(updates);
+        }
+
+        function reopenRoundAfterProtest() {
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            stopLocalTimer();
+            const stamp = Date.now();
+            lastAppliedTimerUpdatedAt = stamp;
+            const schemaIds = ensureSchemaLinkIds();
+
+            const updates = {
+                run: false,
+                timerUpdatedAt: stamp,
+                winnerDeclared: false,
+                winSide: "",
+                isPtg: false,
+                needTieBreaker: false,
+                matchFinished: false,
+                matchWinnerSide: "",
+                winReason: "",
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId
+            };
+            updates[`wR${curRound}`] = "";
+            updates[`punR${curRound}`] = "";
+
+            Object.assign(currentData, updates);
+            const totals = recomputeTotalRoundWins(currentData);
+            updates.rW = totals.rW;
+            updates.bW = totals.bW;
+
+            Object.assign(currentData, updates);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('timer_sync', updates);
+            matchRef.update(updates);
+        }
+
+        function forceDeclareFinalMatchWinner(winSide, reasonCode = 'PTF') {
+            stopLocalTimer();
+            const stamp = Date.now();
+            lastAppliedTimerUpdatedAt = stamp;
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const schemaIds = ensureSchemaLinkIds();
+
+            if (!currentData[`wR${curRound}`]) {
+                currentData[`rR${curRound}`] = currentData.rS || 0;
+                currentData[`bR${curRound}`] = currentData.bS || 0;
+                currentData[`wR${curRound}`] = winSide;
+            }
+            const totals = recomputeTotalRoundWins(currentData);
+            const finalRW = winSide === 'red' ? Math.max(totals.rW, 2) : totals.rW;
+            const finalBW = winSide === 'blue' ? Math.max(totals.bW, 2) : totals.bW;
+
+            const payload = buildCompleteMatchFinishPayload(winSide, finalRW, finalBW, reasonCode, stamp);
+            Object.assign(currentData, payload);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('timer_sync', payload);
+            matchRef.update({ matchFinished: false });
+            matchRef.update(payload);
+        }
+
+        function openProtestMenuModal() {
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const rLabel = currentData.rName || 'VĐV ĐỎ';
+            const bLabel = currentData.bName || 'VĐV XANH';
+
+            const options = [
+                {
+                    label: `🔴 XỬ ĐỎ (${rLabel}) THẮNG HIỆP ${curRound}`,
+                    desc: `Chuyển chiến thắng Hiệp ${curRound} cho VĐV Đỏ và tự động cập nhật lại RWON`,
+                    action: () => overrideRoundOrMatchWinner('red', curRound)
+                },
+                {
+                    label: `🔵 XỬ XANH (${bLabel}) THẮNG HIỆP ${curRound}`,
+                    desc: `Chuyển chiến thắng Hiệp ${curRound} cho VĐV Xanh (khi HLV Xanh kiện thành công)`,
+                    action: () => overrideRoundOrMatchWinner('blue', curRound)
+                },
+                {
+                    label: `⏪ HỦY TUYÊN BỐ THẮNG & MỞ LẠI HIỆP ${curRound}`,
+                    desc: `Thu hồi kết quả Hiệp ${curRound} để sửa điểm, lỗi hoặc chỉnh thêm giây đồng hồ đấu tiếp`,
+                    action: () => reopenRoundAfterProtest()
+                },
+                {
+                    label: `⏱️ CỘNG BÙ 5 GIÂY VÀO ĐỒNG HỒ & MỞ LẠI HIỆP ${curRound}`,
+                    desc: `Mở lại Hiệp ${curRound} và cộng thêm 5 giây vào đồng hồ thi đấu`,
+                    action: () => {
+                        reopenRoundAfterProtest();
+                        const newT = (Number(currentData.time) || 0) + 5;
+                        const stamp = Date.now();
+                        lastAppliedTimerUpdatedAt = stamp;
+                        currentData.time = newT;
+                        updateTimerDisplay(newT);
+                        matchRef.update({ time: newT, timerUpdatedAt: stamp });
+                        broadcastLocalFastSync('timer_sync', { time: newT, timerUpdatedAt: stamp });
+                    }
+                },
+                {
+                    label: `🏆 XỬ ĐỎ (${rLabel}) THẮNG CHUNG CUỘC & ĐẨY LÊN SCHEMA`,
+                    desc: `Kết thúc trận đấu ngay lập tức với chiến thắng chung cuộc cho Đỏ`,
+                    action: () => forceDeclareFinalMatchWinner('red', 'PTF')
+                },
+                {
+                    label: `🏆 XỬ XANH (${bLabel}) THẮNG CHUNG CUỘC & ĐẨY LÊN SCHEMA`,
+                    desc: `Kết thúc trận đấu ngay lập tức với chiến thắng chung cuộc cho Xanh`,
+                    action: () => forceDeclareFinalMatchWinner('blue', 'PTF')
+                }
+            ];
+
+            if (curRound > 1 || currentData.wR1) {
+                options.push({
+                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 1 (R1 HIỆN TẠI: ${currentData.wR1 === 'red' ? 'ĐỎ' : (currentData.wR1 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
+                    desc: `Chuyển người thắng Hiệp 1 sang ${currentData.wR1 === 'red' ? 'XANH' : 'ĐỎ'}`,
+                    action: () => overrideRoundOrMatchWinner(currentData.wR1 === 'red' ? 'blue' : 'red', 1)
+                });
+            }
+            if (curRound > 2 || currentData.wR2) {
+                options.push({
+                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 2 (R2 HIỆN TẠI: ${currentData.wR2 === 'red' ? 'ĐỎ' : (currentData.wR2 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
+                    desc: `Chuyển người thắng Hiệp 2 sang ${currentData.wR2 === 'red' ? 'XANH' : 'ĐỎ'}`,
+                    action: () => overrideRoundOrMatchWinner(currentData.wR2 === 'red' ? 'blue' : 'red', 2)
+                });
+            }
+
+            openSecretaryActionModal(`CAN THIỆP KẾT QUẢ / XỬ KIỆN (TRẬN ${currentData.matchNum || 1})`, '', options);
+        }
+
+        // 7. Chuẩn hóa celebrateWinner, finalizeRound & Đồng bộ Schema nguyên khối (Atomic Sync)
+        celebrateWinner = function(winSide, boxId, isPtg = false, punLoser = "") {
+            if (currentData.winnerDeclared) return;
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const mGj = Number(currentData.maxGj) || 0;
+
+            if (!punLoser && mGj > 0) {
+                if (winSide === 'red' && (currentData.bG || 0) >= mGj) punLoser = 'blue';
+                else if (winSide === 'blue' && (currentData.rG || 0) >= mGj) punLoser = 'red';
+            }
+
+            const stamp = Date.now();
+            lastAppliedTimerUpdatedAt = stamp;
+            stopLocalTimer();
+            const schemaIds = ensureSchemaLinkIds();
+
+            const updates = {
+                run: false,
+                time: Number((currentData.time || 0).toFixed(2)),
+                timerUpdatedAt: stamp,
+                winnerDeclared: true,
+                winSide: winSide,
+                isPtg: isPtg,
+                needTieBreaker: false,
+                winReason: punLoser ? 'PUN' : (isPtg ? 'PTG' : 'PTF'),
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId
+            };
+
+            updates[`rR${curRound}`] = currentData.rS || 0;
+            updates[`bR${curRound}`] = currentData.bS || 0;
+            updates[`wR${curRound}`] = winSide;
+            updates[`punR${curRound}`] = punLoser;
+
+            Object.assign(currentData, updates);
+            const totals = recomputeTotalRoundWins(currentData);
+            updates.rW = totals.rW;
+            updates.bW = totals.bW;
+
+            Object.assign(currentData, updates);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('timer_sync', updates);
+            matchRef.update(updates);
+
+            const scoreId = winSide === 'red' ? 'r-score' : 'b-score';
+            document.getElementById(scoreId).classList.add('score-flash');
+
+            if (isPtg) {
+                document.getElementById('ptg-display').style.display = 'block';
+            } else {
+                flash(boxId, 'flash-winner');
+            }
+        };
+
+        function buildCompleteMatchFinishPayload(matchWinner, rWins, bWins, reason = "", stamp = Date.now()) {
+            const schemaIds = ensureSchemaLinkIds();
+            return {
+                run: false,
+                time: Number((currentData.time || 0).toFixed(2)),
+                timerUpdatedAt: stamp,
+                winnerDeclared: true,
+                winSide: matchWinner,
+                matchFinished: true,
+                matchWinnerSide: matchWinner,
+                winReason: reason || currentData.winReason || (currentData.isPtg ? 'PTG' : 'PTF'),
+                rW: rWins,
+                bW: bWins,
+                rS: currentData.rS || 0,
+                bS: currentData.bS || 0,
+                rR1: currentData.rR1 !== undefined ? currentData.rR1 : "",
+                bR1: currentData.bR1 !== undefined ? currentData.bR1 : "",
+                wR1: currentData.wR1 || "",
+                punR1: currentData.punR1 || "",
+                rR2: currentData.rR2 !== undefined ? currentData.rR2 : "",
+                bR2: currentData.bR2 !== undefined ? currentData.bR2 : "",
+                wR2: currentData.wR2 || "",
+                punR2: currentData.punR2 || "",
+                rR3: currentData.rR3 !== undefined ? currentData.rR3 : "",
+                bR3: currentData.bR3 !== undefined ? currentData.bR3 : "",
+                wR3: currentData.wR3 || "",
+                punR3: currentData.punR3 || "",
+                matchNum: currentData.matchNum || 1,
+                rName: currentData.rName || "HONG",
+                bName: currentData.bName || "CHUNG",
+                matchContent: currentData.matchContent || "",
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId,
+                finishedAt: stamp
+            };
+        }
+
+        function getNextMatchNumInQueue(currentMatchNum) {
+            const curCode = normalizeMatchCode(currentMatchNum);
+            const idx = matchListData.findIndex(m => normalizeMatchCode(m.matchNum) === curCode);
+            if (idx !== -1 && idx + 1 < matchListData.length) {
+                return matchListData[idx + 1].matchNum;
+            }
+            return (parseInt(currentMatchNum, 10) || 1) + 1;
+        }
+
+        finalizeRound = function() {
+            const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
+            const nextRound = curRound + 1;
+            const currentMatch = currentData.matchNum || 1;
+            const totals = recomputeTotalRoundWins(currentData);
+            const rWins = Math.max(currentData.rW || 0, totals.rW);
+            const bWins = Math.max(currentData.bW || 0, totals.bW);
+            const schemaIds = ensureSchemaLinkIds();
+
+            if (rWins >= 2 || bWins >= 2 || curRound >= 3) {
+                if (!currentData.matchFinished) {
+                    let matchWinner = rWins > bWins ? "red" : (bWins > rWins ? "blue" : (currentData.winSide || ""));
+                    if (!matchWinner || matchWinner === "tie") {
+                        const evalRes = evaluateRoundWinnerByCurrentScore(currentData);
+                        matchWinner = evalRes.winSide;
+                    }
+                    if (!matchWinner) {
+                        currentData.needTieBreaker = true;
+                        renderScoreboardUI(currentData);
+                        matchRef.update({ needTieBreaker: true });
+                        return;
+                    }
+
+                    const payload = buildCompleteMatchFinishPayload(matchWinner, rWins, bWins);
+                    Object.assign(currentData, payload);
+                    renderScoreboardUI(currentData);
+                    broadcastLocalFastSync('score_delta', payload);
+                    matchRef.update(payload);
+                    return;
+                } else {
+                    const nextNum = getNextMatchNumInQueue(currentMatch);
+                    if (confirm(`Trận đấu đã kết thúc!\nChuyển sang TRẬN TIẾP THEO (Trận ${nextNum}) không?`)) {
+                        resetForNextMatch(nextNum);
+                    }
+                    return;
+                }
+            }
+
+            const stamp = Date.now();
+            lastAppliedTimerUpdatedAt = stamp;
+            lastAppliedTagUpdatedAt = stamp;
+            stopLocalTimer();
+
+            const nextRoundData = {
+                bS:0, rS:0, bG:0, rG:0,
+                bW: bWins, rW: rWins,
+                round: nextRound, time: getSetMatchTime(),
+                run:false, isRest:false, isKyeShi:false, savedMatchTime: 0,
+                rName: currentData.rName || "HONG", bName: currentData.bName || "CHUNG",
+                rLogs:[], bLogs:[],
+                gapEnabled: !!currentData.gapEnabled, oneRefMode: !!currentData.oneRefMode,
+                winnerDeclared:false, winSide: "", isPtg: false, needTieBreaker: false,
+                maxGj: currentData.maxGj || 0, maxPts: currentData.maxPts || 0,
+                matchNum: currentMatch,
+                topTitle: currentData.topTitle || "BẢNG ĐIỂM FOX-TAEKWONDO",
+                matchContent: currentData.matchContent || "",
+                schemaCatId: schemaIds.schemaCatId,
+                schemaMatchId: schemaIds.schemaMatchId,
+                winReason: "",
+                r6:0, r4:0, r3:0, r2:0, r1:0, b6:0, b4:0, b3:0, b2:0, b1:0,
+                rR1: (currentData.rR1 !== undefined && currentData.rR1 !== "") ? currentData.rR1 : "",
+                bR1: (currentData.bR1 !== undefined && currentData.bR1 !== "") ? currentData.bR1 : "",
+                rR2: (currentData.rR2 !== undefined && currentData.rR2 !== "") ? currentData.rR2 : "",
+                bR2: (currentData.bR2 !== undefined && currentData.bR2 !== "") ? currentData.bR2 : "",
+                rR3: (currentData.rR3 !== undefined && currentData.rR3 !== "") ? currentData.rR3 : "",
+                bR3: (currentData.bR3 !== undefined && currentData.bR3 !== "") ? currentData.bR3 : "",
+                wR1: currentData.wR1 || "", wR2: currentData.wR2 || "", wR3: currentData.wR3 || "",
+                punR1: currentData.punR1 || "", punR2: currentData.punR2 || "", punR3: currentData.punR3 || "",
+                matchFinished: false, matchWinnerSide: "", timerUpdatedAt: stamp,
+                teamMode: !!currentData.teamMode, rTagTime: 15, bTagTime: 15, tagUpdatedAt: stamp
+            };
+
+            currentData = Object.assign({}, currentData, nextRoundData);
+            updateTimerDisplay(nextRoundData.time);
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('timer_sync', nextRoundData);
+            matchRef.set(nextRoundData);
+            hitsRef.remove();
+            recentHits = []; recentRefAwards = []; recentDirectPoints = [];
+        };
+
+        // Tự động đẩy kết quả trận vừa xong lên Schema nếu Thư ký bấm chuyển sang trận khác mà quên bấm KẾT THÚC lần 2
+        function flushUnfinishedMatchToSchemaIfNeeded(callback) {
+            const totals = recomputeTotalRoundWins(currentData);
+            const rWins = Math.max(currentData.rW || 0, totals.rW);
+            const bWins = Math.max(currentData.bW || 0, totals.bW);
+            const curRound = Number(currentData.round) || 1;
+
+            if (!currentData.matchFinished && currentData.winnerDeclared && (rWins >= 2 || bWins >= 2 || curRound >= 3)) {
+                const matchWinner = rWins > bWins ? 'red' : (bWins > rWins ? 'blue' : (currentData.winSide || 'red'));
+                const finishPayload = buildCompleteMatchFinishPayload(matchWinner, rWins, bWins);
+                matchRef.update(finishPayload).then(() => {
+                    setTimeout(callback, 300);
+                }).catch(() => {
+                    callback();
+                });
+            } else {
+                callback();
+            }
+        }
+
+        // 8. Đồng bộ danh sách trận từ Schema (Ưu tiên dữ liệu Schema, không bị đè bởi localStorage cũ)
         db.ref('schema_queue').on('value', (snap) => {
             if (isTvWindow()) return;
             const queueData = snap.val();
             const incomingList = queueData ? (Array.isArray(queueData) ? queueData : Object.values(queueData)) : [];
 
-            const manualMatches = matchListData.filter(m => !m.fromSchema);
             const schemaMatches = incomingList.filter(Boolean).map(item => ({
                 id: `schema_${item.schemaCatId}_${item.schemaMatchId}`,
                 matchNum: String(item.matchNum || '').trim().toUpperCase(),
                 bName: item.bName || 'CHUNG',
                 rName: item.rName || 'HONG',
                 content: item.content || '',
-                schemaCatId: item.schemaCatId,
-                schemaMatchId: item.schemaMatchId,
+                schemaCatId: item.schemaCatId || '',
+                schemaMatchId: item.schemaMatchId || '',
                 fromSchema: true
             }));
 
-            matchListData = [...manualMatches, ...schemaMatches];
+            const schemaCodes = new Set(schemaMatches.map(m => normalizeMatchCode(m.matchNum)));
+            const manualMatches = matchListData.filter(m => !m.fromSchema && !schemaCodes.has(normalizeMatchCode(m.matchNum)));
+
+            matchListData = [...schemaMatches, ...manualMatches];
             sortMatchList();
             saveMatchListToStorage();
             renderMatchList();
 
-            if (!currentData.run && !currentData.matchFinished && (currentData.rS || 0) === 0 && (currentData.bS || 0) === 0 && schemaMatches.length > 0) {
-                const matchOnScreen = schemaMatches.find(m => String(m.matchNum).toUpperCase() === String(currentData.matchNum).toUpperCase());
-                if (matchOnScreen && (currentData.bName === "CHUNG" || currentData.rName === "HONG" || !currentData.schemaMatchId || currentData.bName.includes("Chờ kết quả") || currentData.rName.includes("Chờ kết quả"))) {
-                    applyScoreDeltaImmediate({
-                        rName: matchOnScreen.rName,
-                        bName: matchOnScreen.bName,
-                        matchContent: matchOnScreen.content || "",
-                        schemaCatId: matchOnScreen.schemaCatId || "",
-                        schemaMatchId: matchOnScreen.schemaMatchId || "",
-                        winReason: ""
-                    });
+            if (schemaMatches.length > 0) {
+                const matchOnScreen = schemaMatches.find(m => normalizeMatchCode(m.matchNum) === normalizeMatchCode(currentData.matchNum));
+                if (matchOnScreen) {
+                    const isFreshMatch = !currentData.run && !currentData.matchFinished && (currentData.rS || 0) === 0 && (currentData.bS || 0) === 0 && (currentData.rW || 0) === 0 && (currentData.bW || 0) === 0;
+                    if (isFreshMatch && (currentData.bName === "CHUNG" || currentData.rName === "HONG" || !currentData.schemaMatchId || currentData.bName.includes("Chờ kết quả") || currentData.rName.includes("Chờ kết quả"))) {
+                        applyScoreDeltaImmediate({
+                            rName: matchOnScreen.rName,
+                            bName: matchOnScreen.bName,
+                            matchContent: matchOnScreen.content || "",
+                            schemaCatId: matchOnScreen.schemaCatId || "",
+                            schemaMatchId: matchOnScreen.schemaMatchId || "",
+                            winReason: ""
+                        });
+                    } else if (!currentData.schemaCatId || !currentData.schemaMatchId) {
+                        currentData.schemaCatId = matchOnScreen.schemaCatId || "";
+                        currentData.schemaMatchId = matchOnScreen.schemaMatchId || "";
+                        matchRef.update({
+                            schemaCatId: currentData.schemaCatId,
+                            schemaMatchId: currentData.schemaMatchId
+                        });
+                    }
                 }
             }
         });
+
+        // Cập nhật hàm Đặt số trận (updateMatchNum) để tự động nạp kèm thông tin từ Schema nếu có
+        updateMatchNum = function() {
+            const matchNum = document.getElementById('in-match-num').value.trim().toUpperCase() || 1;
+            const found = findBestMatchInList(matchNum);
+            if (found) {
+                applyScoreDeltaImmediate({
+                    matchNum: found.matchNum,
+                    rName: found.rName || currentData.rName,
+                    bName: found.bName || currentData.bName,
+                    matchContent: found.content || currentData.matchContent || "",
+                    schemaCatId: found.schemaCatId || "",
+                    schemaMatchId: found.schemaMatchId || ""
+                });
+            } else {
+                applyScoreDeltaImmediate({ matchNum: matchNum, schemaCatId: "", schemaMatchId: "" });
+            }
+        };
 
         renderMatchList = function() {
             const container = document.getElementById('match-list-container');
@@ -3978,36 +4705,38 @@
                 mainBtn.onclick = () => {
                     const contentLine = item.content ? `\nNội dung: ${item.content}` : '';
                     if (confirm(`Nạp dữ liệu TRẬN ${item.matchNum} lên bảng điểm?${contentLine}\n\nXanh: ${item.bName}\nĐỏ: ${item.rName}`)) {
-                        stopLocalTimer();
-                        const stamp = Date.now();
-                        lastAppliedTimerUpdatedAt = stamp;
-                        lastAppliedTagUpdatedAt = stamp;
-                        const matchPayload = {
-                            bS:0, rS:0, bG:0, rG:0, bW:0, rW:0, round:1, time:getSetMatchTime() || 120,
-                            run:false, isRest:false, isKyeShi:false, savedMatchTime:0,
-                            rName: item.rName, bName: item.bName,
-                            rLogs:[], bLogs:[], gapEnabled:!!currentData.gapEnabled, oneRefMode:!!currentData.oneRefMode,
-                            winnerDeclared:false, winSide:"", isPtg:false, needTieBreaker:false,
-                            maxGj: currentData.maxGj || 0, maxPts: currentData.maxPts || 0,
-                            matchNum: item.matchNum,
-                            topTitle: currentData.topTitle || "BẢNG ĐIỂM FOX-TAEKWONDO",
-                            matchContent: item.content || "",
-                            schemaCatId: item.schemaCatId || "",
-                            schemaMatchId: item.schemaMatchId || "",
-                            winReason: "",
-                            r6:0, r4:0, r3:0, r2:0, r1:0, b6:0, b4:0, b3:0, b2:0, b1:0,
-                            rR1:"", bR1:"", rR2:"", bR2:"", rR3:"", bR3:"", wR1:"", wR2:"", wR3:"",
-                            punR1:"", punR2:"", punR3:"",
-                            matchFinished:false, matchWinnerSide:"", timerUpdatedAt: stamp,
-                            teamMode: !!currentData.teamMode, rTagTime: 15, bTagTime: 15, tagUpdatedAt: stamp
-                        };
-                        currentData = Object.assign({}, currentData, matchPayload);
-                        updateTimerDisplay(matchPayload.time);
-                        renderScoreboardUI(currentData);
-                        broadcastLocalFastSync('timer_sync', matchPayload);
-                        matchRef.set(matchPayload);
-                        hitsRef.remove();
-                        recentHits = []; recentRefAwards = []; recentDirectPoints = [];
+                        flushUnfinishedMatchToSchemaIfNeeded(() => {
+                            stopLocalTimer();
+                            const stamp = Date.now();
+                            lastAppliedTimerUpdatedAt = stamp;
+                            lastAppliedTagUpdatedAt = stamp;
+                            const matchPayload = {
+                                bS:0, rS:0, bG:0, rG:0, bW:0, rW:0, round:1, time:getSetMatchTime() || 120,
+                                run:false, isRest:false, isKyeShi:false, savedMatchTime:0,
+                                rName: item.rName, bName: item.bName,
+                                rLogs:[], bLogs:[], gapEnabled:!!currentData.gapEnabled, oneRefMode:!!currentData.oneRefMode,
+                                winnerDeclared:false, winSide:"", isPtg:false, needTieBreaker:false,
+                                maxGj: currentData.maxGj || 0, maxPts: currentData.maxPts || 0,
+                                matchNum: item.matchNum,
+                                topTitle: currentData.topTitle || "BẢNG ĐIỂM FOX-TAEKWONDO",
+                                matchContent: item.content || "",
+                                schemaCatId: item.schemaCatId || "",
+                                schemaMatchId: item.schemaMatchId || "",
+                                winReason: "",
+                                r6:0, r4:0, r3:0, r2:0, r1:0, b6:0, b4:0, b3:0, b2:0, b1:0,
+                                rR1:"", bR1:"", rR2:"", bR2:"", rR3:"", bR3:"", wR1:"", wR2:"", wR3:"",
+                                punR1:"", punR2:"", punR3:"",
+                                matchFinished:false, matchWinnerSide:"", timerUpdatedAt: stamp,
+                                teamMode: !!currentData.teamMode, rTagTime: 15, bTagTime: 15, tagUpdatedAt: stamp
+                            };
+                            currentData = Object.assign({}, currentData, matchPayload);
+                            updateTimerDisplay(matchPayload.time);
+                            renderScoreboardUI(currentData);
+                            broadcastLocalFastSync('timer_sync', matchPayload);
+                            matchRef.set(matchPayload);
+                            hitsRef.remove();
+                            recentHits = []; recentRefAwards = []; recentDirectPoints = [];
+                        });
                     }
                 };
 
@@ -4028,58 +4757,55 @@
         renderMatchList();
 
         resetForNextMatch = function(nextMatchNum) {
-            const foundNext = matchListData.find(m => String(m.matchNum).toUpperCase() === String(nextMatchNum).toUpperCase());
-            stopLocalTimer();
-            const stamp = Date.now();
-            lastAppliedTimerUpdatedAt = stamp;
-            lastAppliedTagUpdatedAt = stamp;
-            const nextPayload = {
-                bS:0,rS:0,bG:0,rG:0,bW:0,rW:0,round:1, time:getSetMatchTime(), run:false,isRest:false, isKyeShi:false, savedMatchTime: 0,
-                rName: foundNext ? foundNext.rName : "HONG",
-                bName: foundNext ? foundNext.bName : "CHUNG",
-                rLogs:[],bLogs:[], gapEnabled:!!currentData.gapEnabled, oneRefMode: !!currentData.oneRefMode, 
-                winnerDeclared:false, winSide: "", isPtg: false, needTieBreaker: false, maxGj: currentData.maxGj || 0, maxPts: currentData.maxPts || 0, 
-                matchNum: nextMatchNum, topTitle: currentData.topTitle || "BẢNG ĐIỂM FOX-TAEKWONDO",
-                matchContent: foundNext ? (foundNext.content || "") : "",
-                schemaCatId: foundNext ? (foundNext.schemaCatId || "") : "",
-                schemaMatchId: foundNext ? (foundNext.schemaMatchId || "") : "",
-                winReason: "",
-                r6:0, r4:0, r3:0, r2:0, r1:0, b6:0, b4:0, b3:0, b2:0, b1:0,
-                rR1: "", bR1: "", rR2: "", bR2: "", rR3: "", bR3: "", wR1: "", wR2: "", wR3: "",
-                punR1: "", punR2: "", punR3: "",
-                matchFinished: false, matchWinnerSide: "", timerUpdatedAt: stamp,
-                teamMode: !!currentData.teamMode, rTagTime: 15, bTagTime: 15, tagUpdatedAt: stamp
-            };
-            currentData = Object.assign({}, currentData, nextPayload);
-            updateTimerDisplay(nextPayload.time);
-            renderScoreboardUI(currentData);
-            broadcastLocalFastSync('timer_sync', nextPayload);
-            matchRef.set(nextPayload);
-            hitsRef.remove(); recentHits = []; recentRefAwards = []; recentDirectPoints = [];
-        };
-
-        const _origFinalizeRound = finalizeRound;
-        finalizeRound = function() {
-            const keepCatId = currentData.schemaCatId || "";
-            const keepMatchId = currentData.schemaMatchId || "";
-            _origFinalizeRound();
-            if (keepCatId || keepMatchId) {
-                currentData.schemaCatId = keepCatId;
-                currentData.schemaMatchId = keepMatchId;
-                matchRef.update({ schemaCatId: keepCatId, schemaMatchId: keepMatchId });
-            }
+            flushUnfinishedMatchToSchemaIfNeeded(() => {
+                const foundNext = findBestMatchInList(nextMatchNum);
+                stopLocalTimer();
+                const stamp = Date.now();
+                lastAppliedTimerUpdatedAt = stamp;
+                lastAppliedTagUpdatedAt = stamp;
+                const nextPayload = {
+                    bS:0, rS:0, bG:0, rG:0, bW:0, rW:0, round:1, time:getSetMatchTime() || 120,
+                    run:false, isRest:false, isKyeShi:false, savedMatchTime: 0,
+                    rName: foundNext ? foundNext.rName : "HONG",
+                    bName: foundNext ? foundNext.bName : "CHUNG",
+                    rLogs:[], bLogs:[], gapEnabled:!!currentData.gapEnabled, oneRefMode: !!currentData.oneRefMode,
+                    winnerDeclared:false, winSide: "", isPtg: false, needTieBreaker: false,
+                    maxGj: currentData.maxGj || 0, maxPts: currentData.maxPts || 0,
+                    matchNum: foundNext ? foundNext.matchNum : nextMatchNum,
+                    topTitle: currentData.topTitle || "BẢNG ĐIỂM FOX-TAEKWONDO",
+                    matchContent: foundNext ? (foundNext.content || "") : "",
+                    schemaCatId: foundNext ? (foundNext.schemaCatId || "") : "",
+                    schemaMatchId: foundNext ? (foundNext.schemaMatchId || "") : "",
+                    winReason: "",
+                    r6:0, r4:0, r3:0, r2:0, r1:0, b6:0, b4:0, b3:0, b2:0, b1:0,
+                    rR1: "", bR1: "", rR2: "", bR2: "", rR3: "", bR3: "", wR1: "", wR2: "", wR3: "",
+                    punR1: "", punR2: "", punR3: "",
+                    matchFinished: false, matchWinnerSide: "", timerUpdatedAt: stamp,
+                    teamMode: !!currentData.teamMode, rTagTime: 15, bTagTime: 15, tagUpdatedAt: stamp
+                };
+                currentData = Object.assign({}, currentData, nextPayload);
+                updateTimerDisplay(nextPayload.time);
+                renderScoreboardUI(currentData);
+                broadcastLocalFastSync('timer_sync', nextPayload);
+                matchRef.set(nextPayload);
+                hitsRef.remove();
+                recentHits = []; recentRefAwards = []; recentDirectPoints = [];
+            });
         };
 
         const _origResetAll = resetAll;
         resetAll = function() {
-            const keepCatId = currentData.schemaCatId || "";
-            const keepMatchId = currentData.schemaMatchId || "";
+            const schemaIds = ensureSchemaLinkIds();
             _origResetAll();
-            if (keepCatId || keepMatchId) {
-                currentData.schemaCatId = keepCatId;
-                currentData.schemaMatchId = keepMatchId;
+            if (schemaIds.schemaCatId || schemaIds.schemaMatchId) {
+                currentData.schemaCatId = schemaIds.schemaCatId;
+                currentData.schemaMatchId = schemaIds.schemaMatchId;
                 currentData.winReason = "";
-                matchRef.update({ schemaCatId: keepCatId, schemaMatchId: keepMatchId, winReason: "" });
+                matchRef.update({
+                    schemaCatId: schemaIds.schemaCatId,
+                    schemaMatchId: schemaIds.schemaMatchId,
+                    winReason: ""
+                });
             }
         };
 
@@ -4095,20 +4821,10 @@
             stopLocalTimer();
             const stamp = Date.now();
             lastAppliedTimerUpdatedAt = stamp;
-            const updates = {
-                run: false,
-                time: Number((currentData.time || 0).toFixed(2)),
-                timerUpdatedAt: stamp,
-                winnerDeclared: true,
-                winSide: winnerSide,
-                matchFinished: true,
-                matchWinnerSide: winnerSide,
-                winReason: 'WDR',
-                rW: winnerSide === 'red' ? Math.max(currentData.rW || 0, 2) : (currentData.rW || 0),
-                bW: winnerSide === 'blue' ? Math.max(currentData.bW || 0, 2) : (currentData.bW || 0),
-                schemaCatId: currentData.schemaCatId || "",
-                schemaMatchId: currentData.schemaMatchId || ""
-            };
+            const finalRW = winnerSide === 'red' ? Math.max(currentData.rW || 0, 2) : (currentData.rW || 0);
+            const finalBW = winnerSide === 'blue' ? Math.max(currentData.bW || 0, 2) : (currentData.bW || 0);
+
+            const updates = buildCompleteMatchFinishPayload(winnerSide, finalRW, finalBW, 'WDR', stamp);
             Object.assign(currentData, updates);
             renderScoreboardUI(currentData);
             broadcastLocalFastSync('timer_sync', updates);
