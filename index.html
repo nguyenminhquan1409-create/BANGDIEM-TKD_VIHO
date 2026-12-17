@@ -182,8 +182,8 @@
         /* TĂNG GẤP ĐÔI KÍCH THƯỚC TIÊU ĐỀ GIẢI TRÊN MÀN HÌNH CHIẾU TIVI (6vh) VÀ GIỮ NGUYÊN MỐC 19vh (9vh + 10vh) */
         body:not(.thuky-mode) .top-header-bar { height: 9vh; padding: 0 1.5vw; }
         body:not(.thuky-mode) .weight-info { font-size: 6vh; letter-spacing: 0.2vw; }
-        body:not(.thuky-mode) .side { padding-top: 9vh; }
-        body:not(.thuky-mode) .player-label { height: 10vh; }
+        body:not(.thuky-mode) .side { padding-top: 19vh; }
+        body:not(.thuky-mode) .player-label { top: 9vh; height: 10vh; padding: 0.2vh 1.2vw; gap: 0.15vh; }
          
         .tie-selection-box { 
             position: absolute; top: 68vh; left: 50%; transform: translate(-50%, -50%);
@@ -283,7 +283,7 @@
 
         .side { 
             flex: 1; width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; 
-            padding: 6vh 0 16.25vh 0; position: relative; box-sizing: border-box; 
+            padding: 19vh 0 16.25vh 0; position: relative; box-sizing: border-box; 
         }
         
         .red { background: var(--red-side); padding-right: 11.4vw; padding-left: 15.4vh; box-shadow: inset 15.4vh 19vh 0 0 rgba(0, 0, 0, 0.2); }
@@ -293,7 +293,48 @@
             position: absolute; top: 19vh; left: 50%; transform: translateX(-50%); width: 22.8vw; bottom: 0; background: var(--bg-dark); z-index: 70; 
         }
 
-        .player-label { font-size: 5vh; font-weight: 900; letter-spacing: 0.1vw; height: 13vh; display: flex; align-items: center; justify-content: center; width: 100%; }
+        /* TẬN DỤNG TOÀN BỘ 50% CHIỀU NGANG CỦA MỖI BÊN ĐỎ / XANH CHO TÊN VĐV VÀ TÊN ĐƠN VỊ (80% CỠ TÊN VĐV) */
+        .player-label {
+            position: absolute;
+            top: 6vh;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: 13vh;
+            padding: 0.3vh 1.2vw;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25vh;
+            overflow: hidden;
+            z-index: 150;
+            font-weight: 900;
+            letter-spacing: 0.06vw;
+            text-align: center;
+        }
+        .athlete-name-line {
+            display: block;
+            white-space: nowrap;
+            line-height: 1.12;
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 7vh;
+            text-shadow: 0 0.2vh 0.5vh rgba(0, 0, 0, 0.45);
+        }
+        .athlete-unit-line {
+            display: none;
+            white-space: nowrap;
+            line-height: 1.12;
+            color: var(--gold);
+            font-weight: 900;
+            font-size: 5.6vh;
+            text-shadow: 0 0.18vh 0.45vh rgba(0, 0, 0, 0.55);
+        }
+        .player-label.has-unit .athlete-unit-line {
+            display: block;
+        }
         
         /* ĐÃ CHỈNH SỬA: MỞ RỘNG KHUNG ĐIỂM LÊN 98% ĐỂ 3 CHỮ SỐ (>=100) HIỂN THỊ TRỌN VẸN KHÔNG BỊ CẮT */
         .score-container { flex: 1; display: flex; align-items: center; justify-content: center; width: 98%; position: relative; margin: 0 auto; overflow: hidden; }
@@ -833,6 +874,7 @@
             position: sticky;
             top: 0;
             z-index: 10;
+            flex: 0 0 auto;
         }
         .report-toolbar-row {
             display: flex;
@@ -884,10 +926,13 @@
         #match-report-sheet {
             width: 210mm;
             min-height: 297mm;
+            height: auto;
+            flex: 0 0 auto;
             max-width: 96vw;
             background: #ffffff;
             color: #111111;
             padding: 12mm 14mm;
+            margin-bottom: 24px;
             box-sizing: border-box;
             box-shadow: 0 1.2vh 4vh rgba(0, 0, 0, 0.85);
             border-radius: 3px;
@@ -1066,6 +1111,7 @@
             margin-bottom: 10px;
             font-size: 12px;
             table-layout: fixed;
+            background: #ffffff;
         }
         .rpt-table th,
         .rpt-table td {
@@ -1095,6 +1141,7 @@
             border-radius: 5px;
             padding: 8px 10px;
             margin-bottom: 11px;
+            background: #ffffff;
             break-inside: auto;
             page-break-inside: auto;
         }
@@ -1590,7 +1637,7 @@
         <div class="signature-text">Nguyễn Minh Quân - 0937.707.001</div>
          
         <div class="side red" id="red-box">
-            <div class="player-label red-name-bar" id="r-name-display">HONG (Đỏ)</div>
+            <div class="player-label red-name-bar" id="r-name-display"><span class="athlete-name-line" id="r-name-main">HONG</span><span class="athlete-unit-line" id="r-unit-sub"></span></div>
             <div class="score-container">
                 <div id="r-pun" class="pun-tag">PUN</div>
                 <div class="score" id="r-score">0</div>
@@ -1623,7 +1670,7 @@
         </div>
 
         <div class="side blue" id="blue-box">
-            <div class="player-label blue-name-bar" id="b-name-display">CHUNG (Xanh)</div>
+            <div class="player-label blue-name-bar" id="b-name-display"><span class="athlete-name-line" id="b-name-main">CHUNG</span><span class="athlete-unit-line" id="b-unit-sub"></span></div>
             <div class="score-container">
                 <div id="b-pun" class="pun-tag">PUN</div>
                 <div class="score" id="b-score">0</div>
@@ -1756,18 +1803,25 @@
                 </div>
             </div>
 
-            <!-- CỤM 3: BẮT ĐẦU / KẾT THÚC / 1 REF / PTG / TIVI / ĐỒNG ĐỘI / CÀI ĐẶT BÀN PHÍM -->
+            <!-- CỤM 3: BẮT ĐẦU / KẾT THÚC / CAN THIỆP (3 THẺ) + IN / 1 REF / PTG / TIVI / ĐỒNG ĐỘI / CÀI ĐẶT / RESET -->
             <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7vh; flex: 1 1 0; min-width: 0; border-right: 0.1vh solid #444; padding-right: 0.65vw;">
-                <div class="btn-row" style="gap: 0.6vw; width: 100%;">
+                <div class="btn-row" id="cum3-top-row" style="gap: 0.5vw; width: 100%; align-items: stretch;">
                     <button class="btn-desk" style="background:#1b5e20; flex: 1 1 0; min-width: 0; padding: 0.85vh 0; font-size: 2vh;" id="btn-timer-ctrl" onclick="toggleTimer()">BẮT ĐẦU</button>
                     <button class="btn-desk" style="background:#311b92; flex: 1 1 0; min-width: 0; padding: 0.85vh 0; font-size: 2vh;" onclick="nextRoundManual()">KẾT THÚC</button>
+                    <button class="btn-desk" id="btn-protest-desk" onclick="openProtestMenuModal()" title="Can thiệp kết quả hiệp / trận đấu khi HLV kiện (Thẻ Đỏ - Xanh lá - Xanh dương)">
+                        <span class="ivr-cards-group">
+                            <span class="ivr-card-icon ivr-card-red" title="Thẻ Đỏ"></span>
+                            <span class="ivr-card-icon ivr-card-green" title="Thẻ Xanh lá"></span>
+                            <span class="ivr-card-icon ivr-card-blue" title="Thẻ Xanh dương"></span>
+                        </span>
+                    </button>
                 </div>
-                <div style="display:flex; gap:0.42vw; align-items:center; width: 100%; justify-content: center; flex-wrap: nowrap;">
+                <div style="display:flex; gap:0.4vw; align-items:center; width: 100%; justify-content: center; flex-wrap: nowrap;">
                     <button class="btn-desk" id="btn-print-report" onclick="openMatchReportPreview()" title="In biên bản trận đấu (Chuẩn A4)">🖨️</button>
-                    <label style="display:flex; align-items:center; gap:0.28vw; cursor:pointer; font-size: min(1.7vh, 1.02vw); color:#ffea00; font-weight: 900; white-space: nowrap;">
+                    <label style="display:flex; align-items:center; gap:0.26vw; cursor:pointer; font-size: min(1.7vh, 1.02vw); color:#ffea00; font-weight: 900; white-space: nowrap;">
                         <input type="checkbox" id="one-ref-toggle" onchange="toggleOneRef()" style="transform: scale(1.2); margin: 0;"> 1 REF
                     </label>
-                    <label style="display:flex; align-items:center; gap:0.28vw; cursor:pointer; font-size: min(1.7vh, 1.02vw); color:#ffea00; font-weight: 900; white-space: nowrap;">
+                    <label style="display:flex; align-items:center; gap:0.26vw; cursor:pointer; font-size: min(1.7vh, 1.02vw); color:#ffea00; font-weight: 900; white-space: nowrap;">
                         <input type="checkbox" id="gap-toggle" onchange="toggleGap()" style="transform: scale(1.2); margin: 0;"> PTG
                     </label>
                     <button class="btn-desk" style="background:#0288d1; padding: 0.35vh 0.62vw; font-size: 1.9vh; min-width: unset; display: flex; align-items: center; justify-content: center;" onclick="openTvWindow()" title="Mở màn hình Tivi">📺</button>
@@ -1782,6 +1836,7 @@
                         </svg>
                     </button>
                     <button class="btn-desk" id="btn-gear-settings" style="background:#424242; padding: 0.35vh 0.62vw; font-size: 1.9vh; min-width: unset; display: flex; align-items: center; justify-content: center;" onclick="openBtSettings()" title="Cài đặt chế độ bấm điểm & bàn phím Bluetooth">⚙️</button>
+                    <button class="btn-desk" id="btn-reset-all" style="background:#c62828; color:#ffffff; padding: 0.55vh 0.72vw; font-size: min(1.7vh, 1vw); min-width: unset; border: 0.16vh solid rgba(255,255,255,0.4); display: inline-flex; align-items: center; justify-content: center;" onclick="resetAll()" title="Reset toàn bộ điểm, lỗi và hiệp của trận đấu hiện tại">RESET</button>
                 </div>
             </div>
 
@@ -1915,6 +1970,7 @@
             style.id = 'force-tv-style';
             style.innerHTML = '#tie-selection-ui, #gj-selection-ui, #xoay-upgrade-ui, #secretary-action-ui, #match-report-modal, .btn-team-swap { display: none !important; }';
             document.head.appendChild(style);
+            requestAnimationFrame(() => { if (typeof fitTvTitleSize === 'function') fitTvTitleSize(); });
         }
 
         /* ================= HỆ THỐNG KHÓA ĐỘC QUYỀN BÀN PHÍM & ĐỒNG BỘ 2 CHIỀU VỚI ĐIỆN THOẠI ================= */
@@ -2891,7 +2947,9 @@
             timerPaused: false,
             rLogsSig: "",
             bLogsSig: "",
-            roundsSig: ""
+            roundsSig: "",
+            rLabelSig: "",
+            bLabelSig: ""
         };
 
         // Kênh đồng bộ nội bộ tức thì (<1ms) giữa màn hình Thư Ký và màn hình Tivi trên cùng máy
@@ -2922,6 +2980,10 @@
             rGj: document.getElementById('r-gj'),
             rNameDisp: document.getElementById('r-name-display'),
             bNameDisp: document.getElementById('b-name-display'),
+            rNameMain: document.getElementById('r-name-main'),
+            rUnitSub: document.getElementById('r-unit-sub'),
+            bNameMain: document.getElementById('b-name-main'),
+            bUnitSub: document.getElementById('b-unit-sub'),
             inRName: document.getElementById('in-r-name'),
             inBName: document.getElementById('in-b-name'),
             inMatchNum: document.getElementById('in-match-num'),
@@ -2957,22 +3019,107 @@
             return _isForcedTvView || _cachedIsTvRole;
         }
 
-        function fitTvTitleSize() {
-            const el = uiDom.topTitleDisp;
-            if (!el) return;
-            if (document.body.classList.contains('thuky-mode')) {
-                if (el.style.fontSize) el.style.fontSize = '';
-                return;
+        function splitAthleteNameAndUnit(rawName, explicitUnit = "") {
+            let nameStr = String(rawName || '').trim();
+            let unitStr = String(explicitUnit || '').trim();
+
+            if (unitStr) {
+                const parenMatch = nameStr.match(/^(.+?)\s*[\(\[]([^\)\]]+)[\)\]]\s*$/);
+                if (parenMatch && parenMatch[2].trim().toLowerCase() === unitStr.toLowerCase()) {
+                    nameStr = parenMatch[1].trim();
+                } else {
+                    const escapedUnit = unitStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const suffixRe = new RegExp(`\\s*(?:[-–—|\\/])\\s*${escapedUnit}\\s*$`, 'i');
+                    if (suffixRe.test(nameStr)) {
+                        nameStr = nameStr.replace(suffixRe, '').trim();
+                    }
+                }
+                return { name: nameStr, unit: unitStr };
             }
-            el.style.fontSize = '6vh';
-            const maxW = window.innerWidth * 0.96;
-            const curW = el.scrollWidth;
-            if (curW > maxW && maxW > 0) {
-                const scaledVh = Math.max(3, 6 * (maxW / curW));
-                el.style.fontSize = scaledVh.toFixed(2) + 'vh';
+
+            const parenMatch = nameStr.match(/^(.+?)\s*[\(\[]([^\)\]]+)[\)\]]\s*$/);
+            if (parenMatch) {
+                const inner = parenMatch[2].trim();
+                if (/^(đỏ|xanh|red|blue)$/i.test(inner)) {
+                    return { name: parenMatch[1].trim(), unit: '' };
+                }
+                return { name: parenMatch[1].trim(), unit: inner };
+            }
+
+            const parts = nameStr.split(/\s+(?:[-–—|\/])\s+/);
+            if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+                return { name: parts[0].trim(), unit: parts[1].trim() };
+            }
+
+            return { name: nameStr, unit: '' };
+        }
+
+        function fitSingleAthleteLabel(labelEl, nameEl, unitEl, hasUnit) {
+            if (!labelEl || !nameEl) return;
+            const isThuky = document.body.classList.contains('thuky-mode');
+            // Giữ tỷ lệ chữ Tên Đơn Vị LUÔN BẰNG 80% Tên VĐV và tận dụng tối đa toàn bộ chiều ngang khung
+            const baseNameVh = hasUnit ? (isThuky ? 5.7 : 4.4) : (isThuky ? 7.0 : 5.8);
+            const baseUnitVh = baseNameVh * 0.8;
+
+            nameEl.style.fontSize = baseNameVh.toFixed(3) + 'vh';
+            if (unitEl && hasUnit) {
+                unitEl.style.fontSize = baseUnitVh.toFixed(3) + 'vh';
+            }
+
+            const cs = window.getComputedStyle(labelEl);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const maxW = labelEl.clientWidth - padX - 6;
+            if (maxW <= 0) return;
+
+            let scale = 1;
+            const nameW = nameEl.scrollWidth;
+            if (nameW > maxW) {
+                scale = Math.min(scale, maxW / nameW);
+            }
+            if (unitEl && hasUnit) {
+                const unitW = unitEl.scrollWidth;
+                if (unitW > maxW) {
+                    scale = Math.min(scale, maxW / unitW);
+                }
+            }
+
+            if (scale < 1) {
+                const finalNameVh = Math.max(1.5, baseNameVh * scale);
+                nameEl.style.fontSize = finalNameVh.toFixed(3) + 'vh';
+                if (unitEl && hasUnit) {
+                    unitEl.style.fontSize = (finalNameVh * 0.8).toFixed(3) + 'vh';
+                }
             }
         }
+
+        function fitAllAthleteLabels() {
+            const rHasUnit = !!(uiDom.rNameDisp && uiDom.rNameDisp.classList.contains('has-unit'));
+            const bHasUnit = !!(uiDom.bNameDisp && uiDom.bNameDisp.classList.contains('has-unit'));
+            fitSingleAthleteLabel(uiDom.rNameDisp, uiDom.rNameMain, uiDom.rUnitSub, rHasUnit);
+            fitSingleAthleteLabel(uiDom.bNameDisp, uiDom.bNameMain, uiDom.bUnitSub, bHasUnit);
+        }
+
+        function fitTvTitleSize() {
+            const el = uiDom.topTitleDisp;
+            if (el) {
+                if (document.body.classList.contains('thuky-mode')) {
+                    if (el.style.fontSize) el.style.fontSize = '';
+                } else {
+                    el.style.fontSize = '6vh';
+                    const maxW = window.innerWidth * 0.96;
+                    const curW = el.scrollWidth;
+                    if (curW > maxW && maxW > 0) {
+                        const scaledVh = Math.max(3, 6 * (maxW / curW));
+                        el.style.fontSize = scaledVh.toFixed(2) + 'vh';
+                    }
+                }
+            }
+            fitAllAthleteLabels();
+        }
         window.addEventListener('resize', fitTvTitleSize, { passive: true });
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => fitTvTitleSize()).catch(() => {});
+        }
         fitTvTitleSize();
 
         function safeMatchRefUpdate(updates) {
@@ -3182,10 +3329,10 @@
                 let targetBg = '#444';
                 if (data.matchWinnerSide === 'red') {
                     targetBg = 'var(--red-side)';
-                    wName = data.rName || "HONG";
+                    wName = splitAthleteNameAndUnit(data.rName || "HONG", data.rUnit || "").name || "HONG";
                 } else if (data.matchWinnerSide === 'blue') {
                     targetBg = 'var(--blue-side)';
-                    wName = data.bName || "CHUNG";
+                    wName = splitAthleteNameAndUnit(data.bName || "CHUNG", data.bUnit || "").name || "CHUNG";
                 }
                 if (overlay.style.backgroundColor !== targetBg) overlay.style.backgroundColor = targetBg;
                 if (overlay.textContent !== wName) overlay.textContent = wName;
@@ -3263,13 +3410,36 @@
             if (uiDom.bGj.textContent !== bGjStr) uiDom.bGj.textContent = bGjStr;
             if (uiDom.rGj.textContent !== rGjStr) uiDom.rGj.textContent = rGjStr;
 
-            const rNameStr = data.rName || "HONG";
-            const bNameStr = data.bName || "CHUNG";
-            if (uiDom.rNameDisp.textContent !== rNameStr) uiDom.rNameDisp.textContent = rNameStr;
-            if (uiDom.bNameDisp.textContent !== bNameStr) uiDom.bNameDisp.textContent = bNameStr;
-            
-            if (document.activeElement !== uiDom.inRName && uiDom.inRName.value !== (data.rName || "")) uiDom.inRName.value = data.rName || "";
-            if (document.activeElement !== uiDom.inBName && uiDom.inBName.value !== (data.bName || "")) uiDom.inBName.value = data.bName || "";
+            const rParsedDisp = splitAthleteNameAndUnit(data.rName || "HONG", data.rUnit || "");
+            const bParsedDisp = splitAthleteNameAndUnit(data.bName || "CHUNG", data.bUnit || "");
+            const rDispName = rParsedDisp.name || "HONG";
+            const rDispUnit = rParsedDisp.unit || "";
+            const bDispName = bParsedDisp.name || "CHUNG";
+            const bDispUnit = bParsedDisp.unit || "";
+            const modeFlag = document.body.classList.contains('thuky-mode') ? 'TK' : 'TV';
+
+            const rLabelSig = `${modeFlag}|${rDispName}|${rDispUnit}`;
+            if (domCache.rLabelSig !== rLabelSig) {
+                domCache.rLabelSig = rLabelSig;
+                if (uiDom.rNameMain) uiDom.rNameMain.textContent = rDispName;
+                if (uiDom.rUnitSub) uiDom.rUnitSub.textContent = rDispUnit;
+                uiDom.rNameDisp.classList.toggle('has-unit', !!rDispUnit);
+                fitSingleAthleteLabel(uiDom.rNameDisp, uiDom.rNameMain, uiDom.rUnitSub, !!rDispUnit);
+            }
+
+            const bLabelSig = `${modeFlag}|${bDispName}|${bDispUnit}`;
+            if (domCache.bLabelSig !== bLabelSig) {
+                domCache.bLabelSig = bLabelSig;
+                if (uiDom.bNameMain) uiDom.bNameMain.textContent = bDispName;
+                if (uiDom.bUnitSub) uiDom.bUnitSub.textContent = bDispUnit;
+                uiDom.bNameDisp.classList.toggle('has-unit', !!bDispUnit);
+                fitSingleAthleteLabel(uiDom.bNameDisp, uiDom.bNameMain, uiDom.bUnitSub, !!bDispUnit);
+            }
+
+            const rInputCombined = rDispUnit ? `${rDispName} (${rDispUnit})` : rDispName;
+            const bInputCombined = bDispUnit ? `${bDispName} (${bDispUnit})` : bDispName;
+            if (document.activeElement !== uiDom.inRName && uiDom.inRName.value !== rInputCombined) uiDom.inRName.value = rInputCombined;
+            if (document.activeElement !== uiDom.inBName && uiDom.inBName.value !== bInputCombined) uiDom.inBName.value = bInputCombined;
             const mNumVal = String(data.matchNum || 1);
             if (document.activeElement !== uiDom.inMatchNum && uiDom.inMatchNum.value !== mNumVal) uiDom.inMatchNum.value = mNumVal;
             
@@ -5494,9 +5664,16 @@
             applyScoreDeltaImmediate({ maxGj: maxGj, maxPts: maxPts });
         }
         function updateNames() {
-            const rName = document.getElementById('in-r-name').value || currentData.rName;
-            const bName = document.getElementById('in-b-name').value || currentData.bName;
-            applyScoreDeltaImmediate({ rName: rName, bName: bName });
+            const rRaw = document.getElementById('in-r-name').value.trim() || currentData.rName || "HONG";
+            const bRaw = document.getElementById('in-b-name').value.trim() || currentData.bName || "CHUNG";
+            const rParsed = splitAthleteNameAndUnit(rRaw, '');
+            const bParsed = splitAthleteNameAndUnit(bRaw, '');
+            applyScoreDeltaImmediate({
+                rName: rParsed.name || "HONG",
+                rUnit: rParsed.unit || "",
+                bName: bParsed.name || "CHUNG",
+                bUnit: bParsed.unit || ""
+            });
         }
         function updateMatchNum() {
             const matchNum = document.getElementById('in-match-num').value.trim().toUpperCase() || 1;
@@ -5626,7 +5803,9 @@
                 broadcastLocalFastSync('timer_sync', resetPayload);
                 matchRef.set(resetPayload); 
                 hitsRef.remove(); recentHits = []; recentRefAwards = []; recentDirectPoints = [];
-            } 
+                return true;
+            }
+            return false;
         }
     
         /* ================= ĐỒNG BỘ 2 CHIỀU VỚI SCHEMA, XỬ LÝ BỎ CUỘC & CAN THIỆP XỬ KIỆN ================= */
@@ -5672,36 +5851,41 @@
                 .btn-protest-act.active-win-side {
                     box-shadow: 0 0 1.2vh var(--gold); border-color: var(--gold);
                 }
-                /* Nút nền tím chứa 3 thẻ màu Đỏ - Xanh lá - Xanh dương */
+                /* Nút nền tím chứa 3 thẻ màu Đỏ - Xanh lá - Xanh dương (cùng hàng & cân đối với BẮT ĐẦU, KẾT THÚC) */
                 #btn-protest-desk {
                     background: #6a1b9a;
-                    padding: 0.35vh 0.62vw;
-                    min-width: 3.4vw;
+                    flex: 1 1 0;
+                    min-width: 0;
+                    padding: 0.5vh 0.6vw;
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    gap: 0.38vw;
                     border: 0.18vh solid #e1bee7;
                     border-radius: 0.45vh;
-                    box-shadow: 0 0 0.8vh rgba(106, 27, 154, 0.7);
+                    box-shadow: 0 0 0.9vh rgba(106, 27, 154, 0.75);
+                    box-sizing: border-box;
                 }
                 #btn-protest-desk:hover {
                     background: #7b1fa2;
+                    transform: scale(1.03);
+                }
+                #btn-reset-all:hover {
+                    background: #e53935 !important;
                     transform: scale(1.05);
                 }
                 .ivr-cards-group {
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    gap: 0.34vw;
+                    gap: 0.55vw;
                 }
                 .ivr-card-icon {
-                    width: 0.68vw;
-                    min-width: 1vh;
-                    height: 2.05vh;
-                    border-radius: 0.22vh;
-                    border: 0.12vh solid #ffffff;
-                    box-shadow: 0 0.15vh 0.35vh rgba(0, 0, 0, 0.65);
+                    width: 1.05vw;
+                    min-width: 1.4vh;
+                    height: 2.35vh;
+                    border-radius: 0.24vh;
+                    border: 0.15vh solid #ffffff;
+                    box-shadow: 0 0.16vh 0.38vh rgba(0, 0, 0, 0.65);
                     display: inline-block;
                     flex-shrink: 0;
                     box-sizing: border-box;
@@ -5738,16 +5922,16 @@
                 boardWrap.appendChild(box);
             }
 
-            // Thêm nút nền tím chứa 3 thẻ màu (Đỏ - Xanh lá - Xanh dương) vào thanh công cụ trung tâm của Thư ký
-            const gearBtn = document.getElementById('btn-gear-settings');
-            if (gearBtn && gearBtn.parentElement && !document.getElementById('btn-protest-desk')) {
+            // Đảm bảo nút nền tím 3 thẻ nằm cùng hàng trên với BẮT ĐẦU & KẾT THÚC
+            const topRow = document.getElementById('cum3-top-row');
+            if (topRow && !document.getElementById('btn-protest-desk')) {
                 const protestDeskBtn = document.createElement('button');
                 protestDeskBtn.className = 'btn-desk';
                 protestDeskBtn.id = 'btn-protest-desk';
                 protestDeskBtn.title = 'Can thiệp kết quả hiệp / trận đấu khi HLV kiện (Thẻ Đỏ - Xanh lá - Xanh dương)';
                 protestDeskBtn.innerHTML = threeCardsHTML;
                 protestDeskBtn.onclick = openProtestMenuModal;
-                gearBtn.parentElement.appendChild(protestDeskBtn);
+                topRow.appendChild(protestDeskBtn);
             }
         })();
 
@@ -6591,8 +6775,8 @@
         const _origResetAll = resetAll;
         resetAll = function() {
             const schemaIds = ensureSchemaLinkIds();
-            _origResetAll();
-            if (schemaIds.schemaCatId || schemaIds.schemaMatchId) {
+            const didReset = _origResetAll();
+            if (didReset && (schemaIds.schemaCatId || schemaIds.schemaMatchId)) {
                 currentData.schemaCatId = schemaIds.schemaCatId;
                 currentData.schemaMatchId = schemaIds.schemaMatchId;
                 currentData.winReason = "";
@@ -6635,21 +6819,7 @@
         }
 
         function parseAthleteNameAndUnit(rawName, explicitUnit = "") {
-            const nameStr = String(rawName || '').trim();
-            const unitStr = String(explicitUnit || '').trim();
-            if (unitStr) {
-                return { name: nameStr, unit: unitStr };
-            }
-            // Tự động tách nếu tên có dạng "Nguyễn Văn A (Đơn vị)" hoặc "Nguyễn Văn A - Đơn vị" hoặc "Nguyễn Văn A | Đơn vị"
-            const parenMatch = nameStr.match(/^(.+?)\s*[\(\[]([^\)\]]+)[\)\]]\s*$/);
-            if (parenMatch) {
-                return { name: parenMatch[1].trim(), unit: parenMatch[2].trim() };
-            }
-            const sepMatch = nameStr.match(/^(.+?)\s*(?:[-–—|\/])\s*(.+)$/);
-            if (sepMatch) {
-                return { name: sepMatch[1].trim(), unit: sepMatch[2].trim() };
-            }
-            return { name: nameStr, unit: '' };
+            return splitAthleteNameAndUnit(rawName, explicitUnit);
         }
 
         function getWinReasonFullLabel(reasonCode) {
@@ -7094,6 +7264,8 @@
             const bUnitVal = (document.getElementById('rpt-in-b-unit')?.value || '').trim();
             currentData.rUnit = rUnitVal;
             currentData.bUnit = bUnitVal;
+            renderScoreboardUI(currentData);
+            broadcastLocalFastSync('score_delta', { rUnit: rUnitVal, bUnit: bUnitVal });
             safeMatchRefUpdate({ rUnit: rUnitVal, bUnit: bUnitVal });
             renderMatchReportSheet();
         }
