@@ -236,7 +236,19 @@
             opacity: 0.38; cursor: not-allowed;
         }
         .btn-sec-option .sec-opt-main {
-            color: #fff; font-size: 1.6vh;
+            color: #fff; font-size: 1.65vh;
+            display: flex; align-items: center; gap: 0.7vw; line-height: 1.3;
+        }
+        .sec-opt-icon {
+            width: 3vh; height: 3vh;
+            display: inline-flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .sec-opt-icon .log-gear-svg {
+            width: 2.9vh; height: 2.9vh;
+        }
+        .sec-opt-icon.sec-opt-fist {
+            font-size: 2.4vh; line-height: 1;
         }
         .btn-sec-option .sec-opt-sub {
             color: var(--gold); font-size: 1.25vh; font-weight: bold; text-transform: none;
@@ -4531,7 +4543,11 @@
                 if (!blockedByBt) {
                     const now = Date.now();
                     if (type && type.match(/^[rb][123]$/)) {
-                        forwardToMatcher(type, refId, now);
+                        if (hit.upgradeFromOne && (type[1] === '2' || type[1] === '3')) {
+                            upgradeLateBtOneToSpin(type[0], refId, parseInt(type[1], 10), now);
+                        } else {
+                            forwardToMatcher(type, refId, now, !!hit.xoay);
+                        }
                     } else if (type === 'rX' || type === 'bX') {
                         applyRefXoay(type[0], refId, now);
                     }
@@ -4678,14 +4694,14 @@
         }
 
         function upgradeLateBtOneToSpin(side, refId, newBasePts, now = Date.now()) {
-            recentHits = recentHits.filter(h => (now - h.time) < 2000);
-            recentRefAwards = recentRefAwards.filter(a => (now - a.time) < 2000);
+            recentHits = recentHits.filter(h => (now - h.time) < REF_MATCH_WINDOW_MS);
+            recentRefAwards = recentRefAwards.filter(a => (now - (a.firstTime || a.time)) < REF_MATCH_WINDOW_MS);
 
             // 1. Nếu điểm 1 của trọng tài này vẫn đang chờ đồng thuận trong recentHits -> Thu hồi điểm 1 và phát tín hiệu 4 hoặc 6 Xoay
             let pendingOneIdx = -1;
             for (let i = recentHits.length - 1; i >= 0; i--) {
                 const h = recentHits[i];
-                if (h.refId === refId && h.type === (side + '1') && (now - h.time) <= 1000) {
+                if (h.refId === refId && h.type === (side + '1') && (now - h.time) <= 1200) {
                     pendingOneIdx = i;
                     break;
                 }
@@ -4696,21 +4712,29 @@
                 return;
             }
 
-            // 2. Nếu điểm 1 vừa mới được cộng lên bảng (ví dụ ở chế độ 1 REF) -> Nâng cấp trực tiếp điểm 1 đó thành 4 Xoay hoặc 6 Xoay
+            // 2. Nếu điểm 1 vừa mới được cộng lên bảng (1 REF hoặc 3 REF cùng bấm 1 trước rồi bấm 2/3 trễ)
             for (let i = recentRefAwards.length - 1; i >= 0; i--) {
                 const rec = recentRefAwards[i];
-                const hasRef = (rec.refTimes || []).some(t => t.refId === refId && (now - t.time) <= 1000);
-                if (currentData.oneRefMode && hasRef && rec.side === side && rec.basePts === 1 && rec.finalPts === 1 && !rec.xoayApplied && rec.refIds.length === 1) {
+                const hasRef = (rec.refTimes || []).some(t => t.refId === refId && (now - t.time) <= 1200);
+                if (!hasRef || rec.side !== side || rec.basePts !== 1 || rec.finalPts !== 1 || rec.xoayApplied) continue;
+
+                // 2a. Chế độ 1 REF: nâng cấp trực tiếp điểm 1 đó thành 4 Xoay hoặc 6 Xoay
+                if (currentData.oneRefMode && rec.refIds.length === 1) {
                     const oldPts = 1;
-                    const newPts = newBasePts * 2; // 4 hoặc 6
+                    const newPts = newBasePts * 2;
                     currentData[side + 'S'] = (currentData[side + 'S'] || 0) + (newPts - oldPts);
                     if ((currentData[side + oldPts] || 0) > 0) currentData[side + oldPts]--;
                     currentData[side + newPts] = (currentData[side + newPts] || 0) + 1;
 
                     const logs = currentData[side + 'Logs'] || [];
+                    let logIdx = rec.logIndex;
+                    if (rec.logText && logs[logIdx] !== rec.logText) {
+                        logIdx = logs.lastIndexOf(rec.logText);
+                        if (logIdx !== -1) rec.logIndex = logIdx;
+                    }
                     const updatedSpinLog = newPts + " Xoay (" + rec.refIds.join(',') + ")";
-                    if (logs[rec.logIndex] !== undefined) {
-                        logs[rec.logIndex] = updatedSpinLog;
+                    if (logIdx >= 0 && logs[logIdx] !== undefined) {
+                        logs[logIdx] = updatedSpinLog;
                     }
                     rec.logText = updatedSpinLog;
 
@@ -4736,6 +4760,70 @@
                     delta[side + 'Logs'] = logs;
                     delta.roundHistory = currentData.roundHistory;
                     applyScoreDeltaImmediate(delta);
+                    return;
+                }
+
+                // 2b. Chế độ nhiều trọng tài: rút phiếu điểm 1 của refId ra khỏi lần lên điểm 1 vừa rồi để chuyển sang đòn xoay
+                if (!currentData.oneRefMode && rec.refIds.includes(refId)) {
+                    const remainingRefs = rec.refIds.filter(r => r !== refId);
+                    const remainingTimes = (rec.refTimes || []).filter(t => t.refId !== refId);
+                    const logs = currentData[side + 'Logs'] || [];
+                    let logIdx = rec.logIndex;
+                    if (rec.logText && logs[logIdx] !== rec.logText) {
+                        logIdx = logs.lastIndexOf(rec.logText);
+                    }
+
+                    if (remainingRefs.length >= 2) {
+                        // Vẫn còn ít nhất 2 trọng tài khác bấm 1đ -> giữ lại 1đ cho họ, chỉ gỡ tên refId
+                        rec.refIds = remainingRefs;
+                        rec.refTimes = remainingTimes;
+                        const updatedOneLog = formatRefAwardLogText(1, false, remainingRefs, []);
+                        rec.logText = updatedOneLog;
+                        if (logIdx >= 0 && logs[logIdx] !== undefined) logs[logIdx] = updatedOneLog;
+                        const histEv = findRoundEventById(rec.eventId);
+                        if (histEv) {
+                            histEv.refs = remainingRefs.slice();
+                            histEv.allRefs = remainingRefs.slice();
+                            snapshotRoundSummaryToHistory(currentData.round);
+                        }
+                        const delta = {};
+                        delta[side + 'Logs'] = logs;
+                        delta.roundHistory = currentData.roundHistory;
+                        applyScoreDeltaImmediate(delta);
+                    } else {
+                        // Chỉ còn 1 trọng tài -> thu hồi điểm 1đ vừa lỡ lên và trả tín hiệu 1đ của trọng tài còn lại về hàng chờ
+                        currentData[side + 'S'] = Math.max(0, (currentData[side + 'S'] || 0) - 1);
+                        if ((currentData[side + '1'] || 0) > 0) currentData[side + '1']--;
+                        if (logIdx >= 0 && logs[logIdx] !== undefined) logs.splice(logIdx, 1);
+
+                        const bucketRev = ensureRoundHistoryBucket(currentData.round);
+                        if (rec.eventId) {
+                            const evIdx = bucketRev.events.findIndex(e => e.id === rec.eventId);
+                            if (evIdx !== -1) bucketRev.events.splice(evIdx, 1);
+                        }
+                        recomputeRoundHistoryRunningTotals(currentData.round);
+                        recentRefAwards.splice(i, 1);
+
+                        if (remainingTimes.length === 1) {
+                            recentHits.push({
+                                type: side + '1',
+                                refId: remainingTimes[0].refId,
+                                time: remainingTimes[0].time,
+                                key: Math.random().toString(),
+                                xoay: false,
+                                basePts: 1
+                            });
+                        }
+
+                        const delta = {};
+                        delta[side + 'S'] = currentData[side + 'S'];
+                        delta[side + '1'] = currentData[side + '1'] || 0;
+                        delta[side + 'Logs'] = logs;
+                        delta.roundHistory = currentData.roundHistory;
+                        applyScoreDeltaImmediate(delta);
+                    }
+
+                    forwardToMatcher(side + newBasePts, refId, now, true);
                     return;
                 }
             }
@@ -4925,6 +5013,20 @@
             document.getElementById('sec-action-options').innerHTML = '';
         }
 
+        function getSecretaryOptionIconHTML(iconType, side) {
+            const safeSide = side === 'b' ? 'b' : 'r';
+            if (iconType === 'fist') {
+                return `<span class="sec-opt-icon sec-opt-fist" aria-hidden="true">👊</span>`;
+            }
+            if (iconType === 'hogu') {
+                return `<span class="sec-opt-icon" aria-hidden="true">${getHoguIconSVG(safeSide)}</span>`;
+            }
+            if (iconType === 'helmet') {
+                return `<span class="sec-opt-icon" aria-hidden="true">${getHelmetIconSVG(safeSide)}</span>`;
+            }
+            return '';
+        }
+
         function openSecretaryActionModal(titleText, side, options) {
             const modal = document.getElementById('secretary-action-ui');
             const titleEl = document.getElementById('sec-action-title');
@@ -4939,7 +5041,8 @@
                 const btn = document.createElement('button');
                 btn.className = 'btn-sec-option';
                 if (opt.disabled) btn.disabled = true;
-                btn.innerHTML = `<span class="sec-opt-main">${opt.label}</span>` +
+                const iconHtml = opt.icon ? getSecretaryOptionIconHTML(opt.icon, side) : '';
+                btn.innerHTML = `<span class="sec-opt-main">${iconHtml}<span>${opt.label}</span></span>` +
                                 (opt.desc ? `<span class="sec-opt-sub">${opt.desc}</span>` : '');
                 btn.onclick = () => {
                     closeSecretaryActionModal();
@@ -5268,25 +5371,25 @@
 
                 openSecretaryActionModal(`CHO ĐIỂM +1 (${sideLabel})`, side, [
                     {
+                        icon: 'fist',
                         label: '+1 ĐIỂM ĐẤM',
-                        desc: 'Cộng 1 điểm đấm mới và tính 1 ưu thế đòn 1 điểm',
                         action: () => executeSecretaryNewPoint(side, 1, false)
                     },
                     {
-                        label: '+1 ĐIỂM VÀO ĐIỂM 1 GẦN NHẤT (ĐÁ TRÚNG BỤNG NHƯNG TRỌNG TÀI BẤM NHẦM 1 ĐIỂM ĐẤM)',
-                        desc: 'Chuyển điểm 1 vừa lên thành điểm 2 và là ưu thế đòn 2 điểm' + (!has1 ? ' [Chưa có điểm 1]' : ''),
+                        icon: 'hogu',
+                        label: '+1 ĐIỂM CÒN THIẾU KHI ĐÁ VÀO GIÁP',
                         disabled: !has1,
                         action: () => executeSecretaryConvertNearestPoint(side, 1, 2, false)
                     },
                     {
-                        label: '+1 VÀO ĐIỂM 2 GẦN NHẤT (ĐÁ TRÚNG ĐẦU NHƯNG TRỌNG TÀI BẤM NHẦM 2 ĐIỂM BỤNG)',
-                        desc: 'Chuyển điểm 2 vừa lên thành điểm 3 và là ưu thế đòn 3 điểm' + (!has2 ? ' [Chưa có điểm 2]' : ''),
+                        icon: 'helmet',
+                        label: '+1 ĐIỂM CÒN THIẾU KHI ĐÁ VÀO NÓN',
                         disabled: !has2,
                         action: () => executeSecretaryConvertNearestPoint(side, 2, 3, false)
                     },
                     {
-                        label: '+1 ĐIỂM VÀO ĐIỂM 3 GẦN NHẤT (ĐÁ XOAY TRÚNG BỤNG NHƯNG TRỌNG TÀI BẤM NHẦM ĐIỂM 3)',
-                        desc: 'Chuyển điểm 3 vừa lên thành điểm 4 và là ưu thế đòn 4 điểm' + (!has3 ? ' [Chưa có điểm 3]' : ''),
+                        icon: 'hogu',
+                        label: '+1 ĐIỂM CÒN THIẾU KHI THỰC HIỆN ĐÒN XOAY',
                         disabled: !has3,
                         action: () => executeSecretaryConvertNearestPoint(side, 3, 4, true)
                     }
@@ -5296,13 +5399,13 @@
 
                 openSecretaryActionModal(`CHO ĐIỂM +2 (${sideLabel})`, side, [
                     {
-                        label: '+2 ĐIỂM BỤNG (TRỌNG TÀI BẤM KHÔNG KỊP KHI VĐV ĐÁ VÀO BỤNG)',
-                        desc: 'Cộng 2 điểm bụng mới và tính 1 ưu thế đòn 2 điểm',
+                        icon: 'hogu',
+                        label: '+2 ĐIỂM ĐÁ VÀO GIÁP',
                         action: () => executeSecretaryNewPoint(side, 2, false)
                     },
                     {
-                        label: '+2 ĐIỂM VÀO ĐIỂM 2 GẦN NHẤT (VĐV ĐÁ XOAY TRÚNG BỤNG NHƯNG BẤM KHÔNG KỊP NÚT XOAY)',
-                        desc: 'Chuyển điểm 2 gần nhất thành điểm 4 và là ưu thế đòn xoay 4 điểm' + (!has2 ? ' [Chưa có điểm 2]' : ''),
+                        icon: 'hogu',
+                        label: '+2 ĐIỂM ĐÒN XOAY VÀO GIÁP',
                         disabled: !has2,
                         action: () => executeSecretaryConvertNearestPoint(side, 2, 4, true)
                     }
@@ -5312,13 +5415,13 @@
 
                 openSecretaryActionModal(`CHO ĐIỂM +3 (${sideLabel})`, side, [
                     {
-                        label: '+3 ĐIỂM ĐẦU (TRỌNG TÀI BẤM KHÔNG KỊP KHI VĐV ĐÁ TRÚNG ĐẦU)',
-                        desc: 'Cộng 3 điểm đầu mới và tính 1 ưu thế đòn 3 điểm',
+                        icon: 'helmet',
+                        label: '+3 ĐIỂM ĐÁ VÀO NÓN',
                         action: () => executeSecretaryNewPoint(side, 3, false)
                     },
                     {
-                        label: '+3 ĐIỂM VÀO ĐIỂM 3 GẦN NHẤT (VĐV ĐÁ XOAY TRÚNG ĐẦU NHƯNG BẤM KHÔNG KỊP NÚT XOAY)',
-                        desc: 'Chuyển điểm 3 gần nhất thành điểm 6 và là ưu thế đòn xoay 6 điểm' + (!has3 ? ' [Chưa có điểm 3]' : ''),
+                        icon: 'helmet',
+                        label: '+3 ĐIỂM ĐÒN XOAY VÀO NÓN',
                         disabled: !has3,
                         action: () => executeSecretaryConvertNearestPoint(side, 3, 6, true)
                     }
@@ -5364,19 +5467,19 @@
 
                 openSecretaryActionModal(`XÓA ĐIỂM -1 (${sideLabel})`, side, [
                     {
+                        icon: 'fist',
                         label: '-1 ĐIỂM ĐẤM',
-                        desc: 'Trừ 1 điểm đấm và xóa 1 ưu thế đòn 1 điểm',
                         action: () => executeSecretaryRemoveNearestPoint(side, 1)
                     },
                     {
-                        label: '-1 ĐIỂM TỪ ĐIỂM 2 GẦN NHẤT (VĐV ĐẤM TRÚNG GIÁP NHƯNG TRỌNG TÀI BẤM NHẦM 2 ĐIỂM)',
-                        desc: 'Chuyển điểm 2 gần nhất thành điểm 1 và là ưu thế 1 điểm đấm' + (!has2 ? ' [Chưa có điểm 2]' : ''),
+                        icon: 'fist',
+                        label: '-1 ĐIỂM NHẦM TỪ GIÁP VỀ ĐẤM',
                         disabled: !has2,
                         action: () => executeSecretaryConvertNearestPoint(side, 2, 1, false)
                     },
                     {
-                        label: '-1 ĐIỂM TỪ ĐIỂM 3 GẦN NHẤT (VĐV ĐÁ TRÚNG BỤNG NHƯNG TRỌNG TÀI BẤM NHẦM 3 ĐIỂM)',
-                        desc: 'Chuyển điểm 3 gần nhất thành điểm 2 và là ưu thế 2 điểm' + (!has3 ? ' [Chưa có điểm 3]' : ''),
+                        icon: 'hogu',
+                        label: '-1 ĐIỂM NHẦM TỪ NÓN VỀ GIÁP',
                         disabled: !has3,
                         action: () => executeSecretaryConvertNearestPoint(side, 3, 2, false)
                     }
@@ -5387,19 +5490,19 @@
 
                 openSecretaryActionModal(`XÓA ĐIỂM -2 (${sideLabel})`, side, [
                     {
-                        label: '-2 ĐIỂM VÀO ĐIỂM 2 VỪA LÊN VÌ TRỌNG TÀI BẤM DƯ HOẶC BẤM NHẦM',
-                        desc: 'Trừ 2 điểm và xóa 1 ưu thế đòn 2 điểm vừa lên',
+                        icon: 'hogu',
+                        label: '-2 ĐIỂM ĐÁ VÀO GIÁP',
                         action: () => executeSecretaryRemoveNearestPoint(side, 2)
                     },
                     {
-                        label: '-2 ĐIỂM VÀO ĐIỂM 4 GẦN NHẤT (VÌ TRỌNG TÀI BẤM NHẦM ĐIỂM XOAY)',
-                        desc: 'Chuyển điểm 4 gần nhất thành điểm 2 và là ưu thế 2 điểm' + (!has4 ? ' [Chưa có điểm 4]' : ''),
+                        icon: 'hogu',
+                        label: '-2 ĐIỂM ĐÒN XOAY GIÁP (VỀ 2 ĐIỂM)',
                         disabled: !has4,
                         action: () => executeSecretaryConvertNearestPoint(side, 4, 2, false)
                     },
                     {
-                        label: '-2 ĐIỂM VÀO ĐIỂM 6 GẦN NHẤT (VĐV XOAY BỤNG NHƯNG TRỌNG TÀI BẤM NHẦM XOAY ĐẦU 6 ĐIỂM)',
-                        desc: 'Chuyển điểm 6 gần nhất thành điểm 4 và là ưu thế 4 điểm' + (!has6 ? ' [Chưa có điểm 6]' : ''),
+                        icon: 'hogu',
+                        label: '-2 ĐIỂM NHẦM XOAY NÓN VỀ XOAY GIÁP',
                         disabled: !has6,
                         action: () => executeSecretaryConvertNearestPoint(side, 6, 4, true)
                     }
@@ -5409,13 +5512,13 @@
 
                 openSecretaryActionModal(`XÓA ĐIỂM -3 (${sideLabel})`, side, [
                     {
-                        label: '-3 ĐIỂM VÀO ĐIỂM 3 VỪA LÊN VÌ TRỌNG TÀI BẤM DƯ HOẶC BẤM NHẦM',
-                        desc: 'Trừ 3 điểm và xóa 1 ưu thế đòn 3 điểm vừa lên',
+                        icon: 'helmet',
+                        label: '-3 ĐIỂM ĐÁ VÀO NÓN',
                         action: () => executeSecretaryRemoveNearestPoint(side, 3)
                     },
                     {
-                        label: '-3 ĐIỂM VÀO ĐIỂM 6 GẦN NHẤT (VĐV ĐÁ VÀO ĐẦU NHƯNG TRỌNG TÀI BẤM NHẦM ĐIỂM XOAY ĐẦU)',
-                        desc: 'Chuyển điểm 6 gần nhất thành điểm 3 và là ưu thế 3 điểm' + (!has6 ? ' [Chưa có điểm 6]' : ''),
+                        icon: 'helmet',
+                        label: '-3 ĐIỂM ĐÒN XOAY NÓN (VỀ 3 ĐIỂM)',
                         disabled: !has6,
                         action: () => executeSecretaryConvertNearestPoint(side, 6, 3, false)
                     }
@@ -6251,28 +6354,24 @@
 
         function openProtestMenuModal() {
             const curRound = Math.min(3, Math.max(1, Number(currentData.round) || 1));
-            const rLabel = currentData.rName || 'VĐV ĐỎ';
-            const bLabel = currentData.bName || 'VĐV XANH';
+            const rLabel = splitAthleteNameAndUnit(currentData.rName || 'VĐV ĐỎ', currentData.rUnit || '').name || 'VĐV ĐỎ';
+            const bLabel = splitAthleteNameAndUnit(currentData.bName || 'VĐV XANH', currentData.bUnit || '').name || 'VĐV XANH';
 
             const options = [
                 {
                     label: `🔴 XỬ ĐỎ (${rLabel}) THẮNG HIỆP ${curRound}`,
-                    desc: `Chuyển chiến thắng Hiệp ${curRound} cho VĐV Đỏ và tự động cập nhật lại RWON`,
                     action: () => overrideRoundOrMatchWinner('red', curRound)
                 },
                 {
                     label: `🔵 XỬ XANH (${bLabel}) THẮNG HIỆP ${curRound}`,
-                    desc: `Chuyển chiến thắng Hiệp ${curRound} cho VĐV Xanh (khi HLV Xanh kiện thành công)`,
                     action: () => overrideRoundOrMatchWinner('blue', curRound)
                 },
                 {
-                    label: `⏪ HỦY TUYÊN BỐ THẮNG & MỞ LẠI HIỆP ${curRound}`,
-                    desc: `Thu hồi kết quả Hiệp ${curRound} để sửa điểm, lỗi hoặc chỉnh thêm giây đồng hồ đấu tiếp`,
+                    label: `⏪ HỦY KẾT QUẢ & MỞ LẠI HIỆP ${curRound}`,
                     action: () => reopenRoundAfterProtest()
                 },
                 {
-                    label: `⏱️ CỘNG BÙ 5 GIÂY VÀO ĐỒNG HỒ & MỞ LẠI HIỆP ${curRound}`,
-                    desc: `Mở lại Hiệp ${curRound} và cộng thêm 5 giây vào đồng hồ thi đấu`,
+                    label: `⏱️ CỘNG BÙ 5 GIÂY & MỞ LẠI HIỆP ${curRound}`,
                     action: () => {
                         reopenRoundAfterProtest();
                         const newT = (Number(currentData.time) || 0) + 5;
@@ -6285,28 +6384,24 @@
                     }
                 },
                 {
-                    label: `🏆 XỬ ĐỎ (${rLabel}) THẮNG CHUNG CUỘC & ĐẨY LÊN SCHEMA`,
-                    desc: `Kết thúc trận đấu ngay lập tức với chiến thắng chung cuộc cho Đỏ`,
+                    label: `🏆 XỬ ĐỎ (${rLabel}) THẮNG CHUNG CUỘC`,
                     action: () => forceDeclareFinalMatchWinner('red', 'PTF')
                 },
                 {
-                    label: `🏆 XỬ XANH (${bLabel}) THẮNG CHUNG CUỘC & ĐẨY LÊN SCHEMA`,
-                    desc: `Kết thúc trận đấu ngay lập tức với chiến thắng chung cuộc cho Xanh`,
+                    label: `🏆 XỬ XANH (${bLabel}) THẮNG CHUNG CUỘC`,
                     action: () => forceDeclareFinalMatchWinner('blue', 'PTF')
                 }
             ];
 
             if (curRound > 1 || currentData.wR1) {
                 options.push({
-                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 1 (R1 HIỆN TẠI: ${currentData.wR1 === 'red' ? 'ĐỎ' : (currentData.wR1 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
-                    desc: `Chuyển người thắng Hiệp 1 sang ${currentData.wR1 === 'red' ? 'XANH' : 'ĐỎ'}`,
+                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 1 (HIỆN TẠI: ${currentData.wR1 === 'red' ? 'ĐỎ' : (currentData.wR1 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
                     action: () => overrideRoundOrMatchWinner(currentData.wR1 === 'red' ? 'blue' : 'red', 1)
                 });
             }
             if (curRound > 2 || currentData.wR2) {
                 options.push({
-                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 2 (R2 HIỆN TẠI: ${currentData.wR2 === 'red' ? 'ĐỎ' : (currentData.wR2 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
-                    desc: `Chuyển người thắng Hiệp 2 sang ${currentData.wR2 === 'red' ? 'XANH' : 'ĐỎ'}`,
+                    label: `🔄 ĐẢO NGƯỜI THẮNG HIỆP 2 (HIỆN TẠI: ${currentData.wR2 === 'red' ? 'ĐỎ' : (currentData.wR2 === 'blue' ? 'XANH' : 'CHƯA CÓ')})`,
                     action: () => overrideRoundOrMatchWinner(currentData.wR2 === 'red' ? 'blue' : 'red', 2)
                 });
             }
